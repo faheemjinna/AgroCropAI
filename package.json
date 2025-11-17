@@ -1,0 +1,33 @@
+{
+  "name": "agrocropai",
+  "version": "1.0.0",
+  "description": "Crop Recommendation and Yield Prediction System using LLM",
+  "main": "server.js",
+  "scripts": {
+    "dev": "concurrently \"npm run server\" \"npm run client\"",
+    "server": "nodemon backend/server.js",
+    "client": "cd frontend && npm start",
+    "install-server": "cd backend && npm install",
+    "install-client": "cd frontend && npm install",
+    "install-all": "npm install && npm run install-server && npm run install-client"
+  },
+  "keywords": [
+    "crop",
+    "recommendation",
+    "yield",
+    "prediction",
+    "llm",
+    "agriculture"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "nodemon": "^3.0.2"
+  }
+}
+
+
+
+
+

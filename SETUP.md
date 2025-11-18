@@ -52,7 +52,7 @@
 
    - `MONGODB_URI`: Your MongoDB connection string
    - `JWT_SECRET`: A random secret string for JWT tokens
-   - `PORT`: Backend server port (default: 5050)
+   - `PORT`: Backend server port (default: 3030)
 
 5. Start the backend server:
    ```bash
@@ -102,7 +102,7 @@ The frontend will automatically open at http://localhost:3000
 
 1. **Test Backend:**
 
-   - Visit: http://localhost:5050/api/health
+   - Visit: http://localhost:3030/api/health
    - Should return: `{"status":"OK","message":"AgroCropAI Backend is running"}`
 
 2. **Test Frontend:**

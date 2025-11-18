@@ -1,0 +1,5 @@
+#!/bin/bash
+# Start FastAPI server
+cd "$(dirname "$0")"
+python3 -m uvicorn api:app --host 0.0.0.0 --port 3030 --reload
+

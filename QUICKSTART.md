@@ -22,7 +22,7 @@ npm run dev
 
 That's it! The application will be running at:
 - **Frontend**: http://localhost:3000
-- **Backend**: http://localhost:5050
+- **Backend**: http://localhost:3030
 
 ## 📝 First Time Setup
 
@@ -34,7 +34,7 @@ That's it! The application will be running at:
    ```env
    MONGODB_URI=mongodb://localhost:27017/agrocropai
    JWT_SECRET=your_random_secret_key_here
-   PORT=5050
+   PORT=3030
    ```
 
 3. **Sign up for a new account:**
@@ -47,12 +47,12 @@ That's it! The application will be running at:
 
 ### Health Check
 ```bash
-curl http://localhost:5050/api/health
+curl http://localhost:3030/api/health
 ```
 
 ### Sign Up
 ```bash
-curl -X POST http://localhost:5050/api/auth/signup \
+curl -X POST http://localhost:3030/api/auth/signup \
   -H "Content-Type: application/json" \
   -d '{
     "username": "testuser",
@@ -65,7 +65,7 @@ curl -X POST http://localhost:5050/api/auth/signup \
 
 ### Login
 ```bash
-curl -X POST http://localhost:5050/api/auth/login \
+curl -X POST http://localhost:3030/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{
     "email": "test@example.com",

@@ -101,7 +101,7 @@ AgroCropAI/
    ```env
    MONGODB_URI=mongodb://localhost:27017/agrocropai
    JWT_SECRET=your_super_secret_jwt_key_change_this_in_production
-   PORT=5050
+   PORT=3030
    FRONTEND_URL=http://localhost:3000
    ```
 
@@ -139,8 +139,8 @@ AgroCropAI/
 6. **Access the Application**
 
    - Frontend: http://localhost:3000
-   - Backend API: http://localhost:5050
-   - Health Check: http://localhost:5050/api/health
+   - Backend API: http://localhost:3030
+   - Health Check: http://localhost:3030/api/health
 
 ## API Endpoints
 

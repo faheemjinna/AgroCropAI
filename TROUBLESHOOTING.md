@@ -14,7 +14,7 @@ If you're getting a 403 Forbidden error when trying to sign up, follow these ste
 
 2. Test the backend health endpoint:
    ```bash
-   curl http://localhost:5050/api/health
+   curl http://localhost:3030/api/health
    ```
    Should return: `{"status":"OK","message":"AgroCropAI Backend is running"}`
 
@@ -62,7 +62,7 @@ Look for these in the backend console:
 Try making a direct API call to test:
 
 ```bash
-curl -X POST http://localhost:5050/api/auth/signup \
+curl -X POST http://localhost:3030/api/auth/signup \
   -H "Content-Type: application/json" \
   -d '{
     "username": "testuser",
@@ -81,7 +81,7 @@ If this fails, the issue is with the backend.
 If using React proxy, verify `frontend/package.json` has:
 ```json
 {
-  "proxy": "http://localhost:5050"
+  "proxy": "http://localhost:3030"
 }
 ```
 
@@ -135,7 +135,7 @@ If using React proxy, verify `frontend/package.json` has:
 
 ### Still Not Working?
 
-1. Check if ports 3000 and 5050 are available
+1. Check if ports 3000 and 3030 are available
 2. Try changing ports in `.env` and `package.json`
 3. Check for any firewall or antivirus blocking connections
 4. Verify Node.js version (should be v14+)

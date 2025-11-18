@@ -9,9 +9,14 @@ import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { AuthProvider } from "./context/AuthContext";
 import PrivateRoute from "./components/PrivateRoute";
+import Layout from "./components/Layout";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
-import Dashboard from "./pages/Dashboard";
+import UserProfile from "./pages/UserProfile";
+import CropRecommendation from "./pages/CropRecommendation";
+import YieldPrediction from "./pages/YieldPrediction";
+import PredictiveAnalytics from "./pages/PredictiveAnalytics";
+import YieldAnalytics from "./pages/YieldAnalytics";
 import "./App.css";
 
 function App() {
@@ -26,7 +31,49 @@ function App() {
               path="/dashboard"
               element={
                 <PrivateRoute>
-                  <Dashboard />
+                  <Layout>
+                    <UserProfile />
+                  </Layout>
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/crop-recommendation"
+              element={
+                <PrivateRoute>
+                  <Layout>
+                    <CropRecommendation />
+                  </Layout>
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/yield-prediction"
+              element={
+                <PrivateRoute>
+                  <Layout>
+                    <YieldPrediction />
+                  </Layout>
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/predictive-analytics"
+              element={
+                <PrivateRoute>
+                  <Layout>
+                    <PredictiveAnalytics />
+                  </Layout>
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/yield-analytics"
+              element={
+                <PrivateRoute>
+                  <Layout>
+                    <YieldAnalytics />
+                  </Layout>
                 </PrivateRoute>
               }
             />

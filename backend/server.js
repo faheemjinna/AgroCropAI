@@ -2,6 +2,8 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const { loadCSVData } = require('./utils/csvLoader');
+const { loadYieldData } = require('./utils/yieldDataLoader');
 
 // Load environment variables
 dotenv.config();
@@ -95,6 +97,29 @@ const connectDB = async () => {
 
 // Connect to database
 connectDB();
+
+// Load CSV data on startup
+const loadCSVOnStartup = async () => {
+  try {
+    await loadCSVData();
+    // Load yield data on startup
+    try {
+      await loadYieldData();
+    } catch (error) {
+      console.warn('Warning: Could not load yield data:', error.message);
+    }
+    console.log('✓ CSV data loaded and cached');
+  } catch (error) {
+    console.warn('⚠ Warning: Could not load CSV file on startup:', error.message);
+    console.warn('  The CSV will be loaded on first API request.');
+    console.warn('  Please ensure Agrocrop_DB_1_train.csv is in one of these locations:');
+    console.warn('    - backend/data/Agrocrop_DB_1_train.csv');
+    console.warn('    - scripts/Agrocrop_DB_1_train.csv');
+    console.warn('    - project root/Agrocrop_DB_1_train.csv');
+  }
+};
+
+loadCSVOnStartup();
 
 const PORT = process.env.PORT || 3030;
 

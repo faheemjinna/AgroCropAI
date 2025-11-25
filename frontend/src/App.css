@@ -1043,3 +1043,140 @@
     padding-right: 40px;
   }
 }
+
+/* Data Selector Modal Styles */
+.data-selector-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+  padding: 20px;
+  animation: fadeIn 0.2s ease;
+}
+
+.data-selector-modal {
+  background: white;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 1400px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  animation: slideUp 0.3s ease;
+}
+
+.data-selector-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 24px 30px;
+  border-bottom: 2px solid var(--gray-200);
+  background: linear-gradient(135deg, rgba(45, 134, 89, 0.05) 0%, rgba(74, 157, 117, 0.02) 100%);
+}
+
+.data-selector-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.csv-data-table {
+  overflow-x: auto;
+}
+
+.csv-data-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.csv-data-table thead {
+  background: var(--green-gradient-light);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.csv-data-table th {
+  padding: 12px 10px;
+  text-align: left;
+  font-weight: 600;
+  color: var(--primary-green-dark);
+  border-bottom: 2px solid var(--primary-green);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.csv-data-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--gray-200);
+  color: var(--gray-700);
+}
+
+.csv-data-table tbody tr {
+  transition: all 0.2s ease;
+}
+
+.csv-data-table tbody tr:hover {
+  background: var(--green-gradient-light);
+  transform: translateX(2px);
+}
+
+.csv-data-table tbody tr.selected-row {
+  background: rgba(45, 134, 89, 0.15);
+  border-left: 4px solid var(--primary-green-dark);
+}
+
+.csv-data-table tbody tr.selected-row td {
+  color: var(--primary-green-dark);
+  font-weight: 500;
+}
+
+.btn-prefill {
+  padding: 6px 16px;
+  background: var(--green-gradient);
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-prefill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(45, 134, 89, 0.3);
+}
+
+.close-button:hover {
+  background: var(--gray-100);
+  border-radius: 6px;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

@@ -13,7 +13,6 @@ import {
   FiArrowUp,
   FiArrowDown
 } from 'react-icons/fi';
-import { motion, AnimatePresence } from 'framer-motion';
 import '../App.css';
 
 const YieldAnalytics = () => {
@@ -213,50 +212,23 @@ const YieldAnalytics = () => {
 
   const plotData = preparePlotData();
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: { staggerChildren: 0.1 }
-    }
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: { 
-      opacity: 1, 
-      y: 0,
-      transition: { duration: 0.5 }
-    }
-  };
-
-  const cardVariants = {
-    hidden: { opacity: 0, scale: 0.95 },
-    visible: { 
-      opacity: 1, 
-      scale: 1,
-      transition: { duration: 0.4 }
-    }
-  };
 
   return (
-    <motion.div 
+    <div 
       className="page-content"
-      variants={containerVariants}
-      initial="hidden"
-      animate="visible"
+      
+     
+     
     >
-      <motion.div className="page-header" variants={itemVariants}>
+      <div className="page-header" >
         <h1 className="page-title">Yield Analytics & Predictions</h1>
         <p className="page-subtitle">Analyze historical yield data and get predictions for future years</p>
-      </motion.div>
+      </div>
 
       {/* Filters Card */}
-      <motion.div 
+      <div 
         className="card" 
         style={{ marginBottom: '30px' }}
-        variants={cardVariants}
-        whileHover={{ scale: 1.01 }}
       >
         <div className="card-header">
           <div className="card-header-icon">
@@ -352,29 +324,22 @@ const YieldAnalytics = () => {
           </div>
         </div>
 
-        <motion.button
+        <button
           type="button"
           onClick={handleLoadData}
           className="btn btn-primary btn-block"
           disabled={dataLoading || !filters.crop || !filters.state}
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
         >
           {dataLoading ? 'Loading Data...' : 'Load & Analyze Data'}
-        </motion.button>
-      </motion.div>
+        </button>
+      </div>
 
       {/* Graph Card */}
-      <AnimatePresence>
+      
         {plotData && (
-          <motion.div 
+          <div 
             className="card" 
             style={{ marginBottom: '30px' }}
-            variants={cardVariants}
-            initial="hidden"
-            animate="visible"
-            exit="hidden"
-            whileHover={{ scale: 1.01 }}
           >
             <div className="card-header">
               <div className="card-header-icon">
@@ -395,19 +360,19 @@ const YieldAnalytics = () => {
                 style={{ width: '100%', height: '100%' }}
               />
             </div>
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
+      
 
       {/* Statistics Card */}
-      <AnimatePresence>
+      
         {yieldData && (
-          <motion.div 
+          <div 
             className="card"
-            variants={cardVariants}
-            initial="hidden"
-            animate="visible"
-            exit="hidden"
+            
+           
+           
+           
           >
             <div className="card-header">
               <div className="card-header-icon">
@@ -417,10 +382,8 @@ const YieldAnalytics = () => {
             </div>
             
             <div className="analytics-grid">
-              <motion.div 
+              <div 
                 className="analytics-card"
-                whileHover={{ scale: 1.05, y: -5 }}
-                transition={{ type: "spring", stiffness: 300 }}
               >
                 <div className="analytics-icon">
                   <FiCalendar size={32} />
@@ -429,24 +392,20 @@ const YieldAnalytics = () => {
                 <div className="analytics-value">
                   {yieldData.statistics.yearRange.from} - {yieldData.statistics.yearRange.to}
                 </div>
-              </motion.div>
+              </div>
 
-              <motion.div 
+              <div 
                 className="analytics-card"
-                whileHover={{ scale: 1.05, y: -5 }}
-                transition={{ type: "spring", stiffness: 300 }}
               >
                 <div className="analytics-icon">
                   <FiDatabase size={32} />
                 </div>
                 <div className="analytics-label">Total Records</div>
                 <div className="analytics-value">{yieldData.statistics.totalRecords}</div>
-              </motion.div>
+              </div>
 
-              <motion.div 
+              <div 
                 className="analytics-card"
-                whileHover={{ scale: 1.05, y: -5 }}
-                transition={{ type: "spring", stiffness: 300 }}
               >
                 <div className="analytics-icon">
                   <FiTrendingUp size={32} />
@@ -455,12 +414,10 @@ const YieldAnalytics = () => {
                 <div className="analytics-value">
                   {yieldData.statistics.averageYield.toFixed(2)}
                 </div>
-              </motion.div>
+              </div>
 
-              <motion.div 
+              <div 
                 className="analytics-card"
-                whileHover={{ scale: 1.05, y: -5 }}
-                transition={{ type: "spring", stiffness: 300 }}
               >
                 <div className="analytics-icon">
                   <FiArrowUp size={32} />
@@ -469,12 +426,10 @@ const YieldAnalytics = () => {
                 <div className="analytics-value">
                   {yieldData.statistics.maxYield.toFixed(2)}
                 </div>
-              </motion.div>
+              </div>
 
-              <motion.div 
+              <div 
                 className="analytics-card"
-                whileHover={{ scale: 1.05, y: -5 }}
-                transition={{ type: "spring", stiffness: 300 }}
               >
                 <div className="analytics-icon">
                   <FiArrowDown size={32} />
@@ -483,13 +438,11 @@ const YieldAnalytics = () => {
                 <div className="analytics-value">
                   {yieldData.statistics.minYield.toFixed(2)}
                 </div>
-              </motion.div>
+              </div>
 
               {yieldData.predictions && yieldData.predictions.length > 0 && (
-                <motion.div 
+                <div 
                   className="analytics-card"
-                  whileHover={{ scale: 1.05, y: -5 }}
-                  transition={{ type: "spring", stiffness: 300 }}
                 >
                   <div className="analytics-icon">
                     <FiZap size={32} />
@@ -501,17 +454,14 @@ const YieldAnalytics = () => {
                       ({yieldData.predictions[0].confidence}% confidence)
                     </span>
                   </div>
-                </motion.div>
+                </div>
               )}
             </div>
 
             {/* Predictions Table */}
             {yieldData.predictions && yieldData.predictions.length > 0 && (
-              <motion.div 
+              <div 
                 style={{ marginTop: '30px' }}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 }}
               >
                 <h4 style={{ marginBottom: '15px', color: '#1f2937' }}>Future Predictions</h4>
                 <div style={{ overflowX: 'auto' }}>
@@ -525,13 +475,9 @@ const YieldAnalytics = () => {
                     </thead>
                     <tbody>
                       {yieldData.predictions.map((pred, index) => (
-                        <motion.tr 
+                        <tr 
                           key={index} 
                           style={{ borderBottom: '1px solid #e5e7eb' }}
-                          initial={{ opacity: 0, x: -20 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: index * 0.1 }}
-                          whileHover={{ backgroundColor: '#f9fafb' }}
                         >
                           <td style={{ padding: '12px', color: '#1f2937' }}>{pred.year}</td>
                           <td style={{ padding: '12px', color: '#22c55e', fontWeight: '600' }}>
@@ -540,17 +486,17 @@ const YieldAnalytics = () => {
                           <td style={{ padding: '12px', color: '#6b7280' }}>
                             {pred.confidence}%
                           </td>
-                        </motion.tr>
+                        </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-              </motion.div>
+              </div>
             )}
-          </motion.div>
+          </div>
         )}
-      </AnimatePresence>
-    </motion.div>
+      
+    </div>
   );
 };
 

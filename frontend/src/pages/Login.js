@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { FiCrop, FiMail, FiLock } from 'react-icons/fi';
-import { motion } from 'framer-motion';
+import { FiMail, FiLock } from 'react-icons/fi';
 import '../App.css';
 
 const Login = () => {
@@ -58,21 +57,8 @@ const Login = () => {
     }
   };
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: { duration: 0.5, staggerChildren: 0.1 }
-    }
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: { opacity: 1, y: 0 }
-  };
-
   return (
-    <motion.div 
+    <div 
       style={{ 
         minHeight: '100vh', 
         display: 'flex', 
@@ -80,79 +66,65 @@ const Login = () => {
         justifyContent: 'center',
         padding: '20px',
         position: 'relative',
-        zIndex: 1
+        zIndex: 1,
+        background: 'var(--earth-gradient)'
       }}
-      variants={containerVariants}
-      initial="hidden"
-      animate="visible"
     >
-      <motion.div 
+      <div 
         className="card" 
         style={{ maxWidth: '450px', width: '100%' }}
-        variants={itemVariants}
-        whileHover={{ scale: 1.02 }}
-        transition={{ type: "spring", stiffness: 300 }}
       >
-        <motion.div 
-          style={{ textAlign: 'center', marginBottom: '40px' }}
-          variants={itemVariants}
-        >
-          <motion.div 
+        <div style={{ textAlign: 'center', marginBottom: '40px' }}>
+          <div 
             style={{
-              width: '80px',
-              height: '80px',
+              width: '72px',
+              height: '72px',
               margin: '0 auto 20px',
-              background: 'linear-gradient(135deg, #22c55e 0%, #10b981 100%)',
-              borderRadius: '20px',
+              background: 'white',
+              borderRadius: '16px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 8px 20px rgba(34, 197, 94, 0.3)'
+              boxShadow: 'var(--shadow-green)',
+              padding: '8px'
             }}
-            whileHover={{ rotate: 360, scale: 1.1 }}
-            transition={{ duration: 0.6 }}
           >
-            <FiCrop size={40} color="white" />
-          </motion.div>
-          <motion.h1 
+            <img src="/img_logo_min.png" alt="AgroCropAI Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+          </div>
+          <h1 
             style={{ 
               marginBottom: '10px',
-              background: 'linear-gradient(135deg, #22c55e 0%, #10b981 100%)',
+              background: 'var(--green-gradient)',
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent',
-              fontSize: '36px',
-              fontWeight: 'bold',
+              backgroundClip: 'text',
+              fontSize: '32px',
+              fontWeight: '700',
               letterSpacing: '-0.5px'
             }}
-            variants={itemVariants}
           >
             AgroCropAI
-          </motion.h1>
-          <motion.p 
-            style={{ color: '#666', fontSize: '14px', marginTop: '5px' }}
-            variants={itemVariants}
+          </h1>
+          <p 
+            style={{ color: 'var(--gray-600)', fontSize: '14px', marginTop: '5px' }}
           >
             Smart Farming Solutions
-          </motion.p>
-        </motion.div>
-        <motion.h2 
+          </p>
+        </div>
+        <h2 
           style={{ 
             textAlign: 'center', 
             marginBottom: '35px', 
-            color: '#333',
-            fontSize: '28px',
+            color: 'var(--gray-900)',
+            fontSize: '24px',
             fontWeight: '600'
           }}
-          variants={itemVariants}
         >
           Welcome Back
-        </motion.h2>
+        </h2>
         
         <form onSubmit={handleSubmit}>
-          <motion.div 
-            className="form-group"
-            variants={itemVariants}
-          >
+          <div className="form-group">
             <label htmlFor="email">
               <FiMail size={16} style={{ marginRight: '8px', verticalAlign: 'middle' }} />
               Email
@@ -166,12 +138,9 @@ const Login = () => {
               placeholder="Enter your email"
             />
             {errors.email && <div className="error">{errors.email}</div>}
-          </motion.div>
+          </div>
 
-          <motion.div 
-            className="form-group"
-            variants={itemVariants}
-          >
+          <div className="form-group">
             <label htmlFor="password">
               <FiLock size={16} style={{ marginRight: '8px', verticalAlign: 'middle' }} />
               Password
@@ -185,29 +154,26 @@ const Login = () => {
               placeholder="Enter your password"
             />
             {errors.password && <div className="error">{errors.password}</div>}
-          </motion.div>
+          </div>
 
-          <motion.button 
+          <button 
             type="submit" 
             className="btn btn-primary btn-block"
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
           >
             Login
-          </motion.button>
+          </button>
         </form>
 
-        <motion.p 
-          style={{ textAlign: 'center', marginTop: '20px', color: '#666' }}
-          variants={itemVariants}
+        <p 
+          style={{ textAlign: 'center', marginTop: '20px', color: 'var(--gray-600)' }}
         >
           Don't have an account?{' '}
           <Link to="/signup" className="link">
             Sign up
           </Link>
-        </motion.p>
-      </motion.div>
-    </motion.div>
+        </p>
+      </div>
+    </div>
   );
 };
 

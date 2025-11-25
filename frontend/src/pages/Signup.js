@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { 
-  FiCrop, 
   FiUser, 
   FiMail, 
   FiPhone, 
@@ -12,7 +11,6 @@ import {
   FiLayers,
   FiDroplet
 } from 'react-icons/fi';
-import { motion } from 'framer-motion';
 import '../App.css';
 
 const Signup = () => {
@@ -100,7 +98,7 @@ const Signup = () => {
       password: formData.password,
       firstName: formData.firstName,
       lastName: formData.lastName,
-      phone: formData.phone || undefined,
+      phone: formData.phone && formData.phone.trim() ? formData.phone.trim() : 'Not given',
       location: {
         country: formData.country || undefined,
         state: formData.state || undefined,
@@ -120,21 +118,9 @@ const Signup = () => {
     }
   };
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: { duration: 0.5, staggerChildren: 0.05 }
-    }
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: { opacity: 1, y: 0 }
-  };
 
   return (
-    <motion.div 
+    <div 
       style={{ 
         minHeight: '100vh', 
         display: 'flex', 
@@ -144,39 +130,35 @@ const Signup = () => {
         position: 'relative',
         zIndex: 1
       }}
-      variants={containerVariants}
-      initial="hidden"
-      animate="visible"
+      
+     
+     
     >
-      <motion.div 
+      <div 
         className="card" 
         style={{ maxWidth: '700px', width: '100%', maxHeight: '90vh', overflowY: 'auto' }}
-        variants={itemVariants}
-        whileHover={{ scale: 1.01 }}
-        transition={{ type: "spring", stiffness: 300 }}
       >
-        <motion.div 
+        <div 
           style={{ textAlign: 'center', marginBottom: '35px' }}
-          variants={itemVariants}
+          
         >
-          <motion.div 
+          <div 
             style={{
               width: '80px',
               height: '80px',
               margin: '0 auto 20px',
-              background: 'linear-gradient(135deg, #22c55e 0%, #10b981 100%)',
+              background: 'white',
               borderRadius: '20px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 8px 20px rgba(34, 197, 94, 0.3)'
+              boxShadow: '0 8px 20px rgba(34, 197, 94, 0.3)',
+              padding: '10px'
             }}
-            whileHover={{ rotate: 360, scale: 1.1 }}
-            transition={{ duration: 0.6 }}
           >
-            <FiCrop size={40} color="white" />
-          </motion.div>
-          <motion.h1 
+            <img src="/img_logo_min.png" alt="AgroCropAI Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+          </div>
+          <h1 
             style={{ 
               marginBottom: '10px',
               background: 'linear-gradient(135deg, #22c55e 0%, #10b981 100%)',
@@ -186,18 +168,18 @@ const Signup = () => {
               fontWeight: 'bold',
               letterSpacing: '-0.5px'
             }}
-            variants={itemVariants}
+            
           >
             AgroCropAI
-          </motion.h1>
-          <motion.p 
+          </h1>
+          <p 
             style={{ color: '#666', fontSize: '14px', marginTop: '5px' }}
-            variants={itemVariants}
+            
           >
             Join the Future of Smart Farming
-          </motion.p>
-        </motion.div>
-        <motion.h2 
+          </p>
+        </div>
+        <h2 
           style={{ 
             textAlign: 'center', 
             marginBottom: '35px', 
@@ -205,15 +187,15 @@ const Signup = () => {
             fontSize: '28px',
             fontWeight: '600'
           }}
-          variants={itemVariants}
+          
         >
           Create Your Account
-        </motion.h2>
+        </h2>
         
         <form onSubmit={handleSubmit}>
-          <motion.div 
+          <div 
             style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}
-            variants={itemVariants}
+            
           >
             <div className="form-group">
               <label htmlFor="firstName">
@@ -243,11 +225,11 @@ const Signup = () => {
               />
               {errors.lastName && <div className="error">{errors.lastName}</div>}
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div 
+          <div 
             className="form-group"
-            variants={itemVariants}
+            
           >
             <label htmlFor="username">Username *</label>
             <input
@@ -259,11 +241,11 @@ const Signup = () => {
               placeholder="Choose a username"
             />
             {errors.username && <div className="error">{errors.username}</div>}
-          </motion.div>
+          </div>
 
-          <motion.div 
+          <div 
             className="form-group"
-            variants={itemVariants}
+            
           >
             <label htmlFor="email">
               <FiMail size={14} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
@@ -278,11 +260,11 @@ const Signup = () => {
               placeholder="Enter your email"
             />
             {errors.email && <div className="error">{errors.email}</div>}
-          </motion.div>
+          </div>
 
-          <motion.div 
+          <div 
             className="form-group"
-            variants={itemVariants}
+            
           >
             <label htmlFor="phone">
               <FiPhone size={14} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
@@ -296,11 +278,11 @@ const Signup = () => {
               onChange={handleChange}
               placeholder="Phone number (optional)"
             />
-          </motion.div>
+          </div>
 
-          <motion.div 
+          <div 
             style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}
-            variants={itemVariants}
+            
           >
             <div className="form-group">
               <label htmlFor="password">
@@ -330,9 +312,9 @@ const Signup = () => {
               />
               {errors.confirmPassword && <div className="error">{errors.confirmPassword}</div>}
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div 
+          <div 
             style={{
               marginTop: '30px',
               marginBottom: '20px',
@@ -341,8 +323,6 @@ const Signup = () => {
               borderRadius: '10px',
               border: '1px solid rgba(34, 197, 94, 0.2)'
             }}
-            variants={itemVariants}
-            whileHover={{ scale: 1.01 }}
           >
             <h3 style={{ marginBottom: '15px', color: '#22c55e', fontSize: '18px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <FiMapPin size={18} />
@@ -386,9 +366,9 @@ const Signup = () => {
                 />
               </div>
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div 
+          <div 
             style={{
               marginTop: '30px',
               marginBottom: '20px',
@@ -397,8 +377,6 @@ const Signup = () => {
               borderRadius: '10px',
               border: '1px solid rgba(34, 197, 94, 0.2)'
             }}
-            variants={itemVariants}
-            whileHover={{ scale: 1.01 }}
           >
             <h3 style={{ marginBottom: '15px', color: '#22c55e', fontSize: '18px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <FiHome size={18} />
@@ -468,30 +446,28 @@ const Signup = () => {
                 </select>
               </div>
             </div>
-          </motion.div>
+          </div>
 
-          <motion.button 
+          <button 
             type="submit" 
             className="btn btn-primary btn-block" 
             style={{ marginTop: '30px' }}
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
           >
             Create Account
-          </motion.button>
+          </button>
         </form>
 
-        <motion.p 
+        <p 
           style={{ textAlign: 'center', marginTop: '20px', color: '#666' }}
-          variants={itemVariants}
+          
         >
           Already have an account?{' '}
           <Link to="/login" className="link">
             Login
           </Link>
-        </motion.p>
-      </motion.div>
-    </motion.div>
+        </p>
+      </div>
+    </div>
   );
 };
 

@@ -7,7 +7,7 @@ This FastAPI server provides endpoints for crop yield data analysis and predicti
 Install Python dependencies:
 
 ```bash
-pip3 install -r requirements-api.txt
+pip3 install -r requirements.txt
 ```
 
 Or install directly:
@@ -25,7 +25,7 @@ npm run api
 
 ### Option 2: Using Python directly
 ```bash
-python3 -m uvicorn api:app --host 0.0.0.0 --port 3030 --reload
+python3 -m uvicorn main:app --host 0.0.0.0 --port 3030 --reload
 ```
 
 ### Option 3: Using the script

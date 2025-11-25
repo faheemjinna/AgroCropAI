@@ -25,11 +25,110 @@ router.put('/profile', auth, async (req, res) => {
     
     const user = await User.findById(req.user._id);
     
-    if (firstName) user.firstName = firstName;
-    if (lastName) user.lastName = lastName;
-    if (phone) user.phone = phone;
-    if (location) user.location = { ...user.location, ...location };
-    if (farmDetails) user.farmDetails = { ...user.farmDetails, ...farmDetails };
+    if (firstName !== undefined) user.firstName = firstName;
+    if (lastName !== undefined) user.lastName = lastName;
+    if (phone !== undefined) {
+      // Allow setting phone to "Not given" or empty string
+      user.phone = phone && phone.trim() ? phone.trim() : 'Not given';
+    }
+    if (location) {
+      // Preserve existing coordinates before updating location
+      let existingCoordinates = null;
+      if (user.location && user.location.coordinates) {
+        const coords = user.location.coordinates;
+        if (coords && typeof coords === 'object' && 
+            (coords.latitude !== undefined || coords.longitude !== undefined)) {
+          existingCoordinates = {
+            latitude: coords.latitude,
+            longitude: coords.longitude
+          };
+        }
+      }
+      
+      // Build location object without coordinates first
+      const locationUpdate = {};
+      
+      // Update country
+      if (location.country !== undefined) {
+        if (location.country && location.country.trim()) {
+          locationUpdate.country = location.country.trim();
+        }
+        // If empty string, don't include it (will be removed)
+      } else if (user.location && user.location.country) {
+        locationUpdate.country = user.location.country;
+      }
+      
+      // Update state
+      if (location.state !== undefined) {
+        if (location.state && location.state.trim()) {
+          locationUpdate.state = location.state.trim();
+        }
+        // If empty string, don't include it (will be removed)
+      } else if (user.location && user.location.state) {
+        locationUpdate.state = user.location.state;
+      }
+      
+      // Update city
+      if (location.city !== undefined) {
+        if (location.city && location.city.trim()) {
+          locationUpdate.city = location.city.trim();
+        }
+        // If empty string, don't include it (will be removed)
+      } else if (user.location && user.location.city) {
+        locationUpdate.city = user.location.city;
+      }
+      
+      // Only add coordinates if they exist and are valid
+      if (existingCoordinates) {
+        locationUpdate.coordinates = existingCoordinates;
+      }
+      
+      // Set the entire location object at once
+      // This ensures coordinates is never undefined
+      user.location = locationUpdate;
+      user.markModified('location');
+    }
+    if (farmDetails) {
+      // Build farmDetails object only with defined values
+      const updatedFarmDetails = { ...user.farmDetails };
+      
+      if (farmDetails.farmSize !== undefined && farmDetails.farmSize !== null && farmDetails.farmSize !== '') {
+        updatedFarmDetails.farmSize = parseFloat(farmDetails.farmSize);
+      } else if (farmDetails.farmSize === '' || farmDetails.farmSize === null) {
+        updatedFarmDetails.farmSize = undefined;
+      }
+      
+      if (farmDetails.farmType !== undefined && farmDetails.farmType !== null) {
+        updatedFarmDetails.farmType = farmDetails.farmType;
+      }
+      
+      if (farmDetails.soilType !== undefined && farmDetails.soilType !== null) {
+        updatedFarmDetails.soilType = farmDetails.soilType.trim() || undefined;
+      } else if (farmDetails.soilType === '') {
+        updatedFarmDetails.soilType = undefined;
+      }
+      
+      if (farmDetails.irrigationType !== undefined && farmDetails.irrigationType !== null) {
+        updatedFarmDetails.irrigationType = farmDetails.irrigationType;
+      }
+      
+      // Set defaults if not provided
+      if (!updatedFarmDetails.farmType) {
+        updatedFarmDetails.farmType = 'medium';
+      }
+      if (!updatedFarmDetails.irrigationType) {
+        updatedFarmDetails.irrigationType = 'mixed';
+      }
+      
+      // Clean up: remove undefined values
+      Object.keys(updatedFarmDetails).forEach(key => {
+        if (updatedFarmDetails[key] === undefined) {
+          delete updatedFarmDetails[key];
+        }
+      });
+      
+      user.farmDetails = updatedFarmDetails;
+    }
     
     await user.save();
     

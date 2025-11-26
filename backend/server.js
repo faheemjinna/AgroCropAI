@@ -3,7 +3,6 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const dotenv = require('dotenv');
 const { loadCSVData } = require('./utils/csvLoader');
-const { loadYieldData } = require('./utils/yieldDataLoader');
 
 // Load environment variables
 dotenv.config();
@@ -51,10 +50,16 @@ app.use((req, res, next) => {
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/crops', require('./routes/crops'));
+app.use('/api/chat', require('./routes/chat'));
 
 // Health check endpoint
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'OK', message: 'AgroCropAI Backend is running' });
+  res.json({ 
+    status: 'OK', 
+    message: 'AgroCropAI Backend is running',
+    mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+    mongodbState: mongoose.connection.readyState // 0=disconnected, 1=connected, 2=connecting, 3=disconnecting
+  });
 });
 
 // Test endpoint for debugging
@@ -64,6 +69,35 @@ app.post('/api/test', (req, res) => {
     status: 'OK', 
     message: 'Test endpoint working',
     received: req.body 
+  });
+});
+
+// MongoDB connection info endpoint
+app.get('/api/mongodb-status', async (req, res) => {
+  const currentIP = await getCurrentIP();
+  const readyState = mongoose.connection.readyState;
+  const states = {
+    0: 'disconnected',
+    1: 'connected',
+    2: 'connecting',
+    3: 'disconnecting'
+  };
+  
+  res.json({
+    status: states[readyState] || 'unknown',
+    readyState: readyState,
+    host: mongoose.connection.host || 'not connected',
+    name: mongoose.connection.name || 'not connected',
+    currentIP: currentIP,
+    whitelistInstructions: {
+      step1: 'Go to https://cloud.mongodb.com/',
+      step2: 'Select your cluster',
+      step3: 'Click "Network Access" in the left sidebar',
+      step4: `Click "Add IP Address" and add: ${currentIP}`,
+      step5: 'Or click "Add Current IP Address" button',
+      step6: 'Wait 1-2 minutes for changes to propagate',
+      step7: 'The server will automatically reconnect'
+    }
   });
 });
 
@@ -81,17 +115,78 @@ app.use((req, res) => {
   res.status(404).json({ message: 'Route not found' });
 });
 
-// MongoDB Connection
-const connectDB = async () => {
+// MongoDB Connection with retry logic and auto-reconnect
+let isMongoConnected = false;
+
+const connectDB = async (retries = 5, delay = 5000) => {
+  const mongoURI = process.env.MONGODB_URI || 'mongodb://localhost:27017/agrocropai';
+  
+  // Set up connection event listeners
+  mongoose.connection.on('connected', () => {
+    isMongoConnected = true;
+    console.log(`✓ MongoDB Connected: ${mongoose.connection.host}`);
+  });
+
+  mongoose.connection.on('error', (err) => {
+    isMongoConnected = false;
+    console.error('✗ MongoDB connection error:', err.message);
+  });
+
+  mongoose.connection.on('disconnected', () => {
+    isMongoConnected = false;
+    console.warn('⚠️  MongoDB disconnected. Attempting to reconnect...');
+    // Auto-reconnect after delay
+    setTimeout(() => connectDB(3, delay), delay);
+  });
+
+  // Connection options
+  const options = {
+    serverSelectionTimeoutMS: 10000, // 10 seconds timeout
+    socketTimeoutMS: 45000,
+    family: 4 // Use IPv4, skip IPv6
+  };
+
+  for (let i = 0; i < retries; i++) {
+    try {
+      const conn = await mongoose.connect(mongoURI, options);
+      isMongoConnected = true;
+      console.log(`✓ MongoDB Connected: ${conn.connection.host}`);
+      return;
+    } catch (error) {
+      console.error(`✗ MongoDB connection attempt ${i + 1}/${retries} failed:`, error.message);
+      if (error.message.includes('IP') || error.message.includes('whitelist')) {
+        console.error('   → IP whitelist issue detected.');
+        console.error('   → Current IP:', await getCurrentIP());
+        console.error('   → Add this IP to MongoDB Atlas Network Access: https://cloud.mongodb.com/');
+      }
+      if (i < retries - 1) {
+        console.log(`   Retrying in ${delay/1000} seconds...`);
+        await new Promise(resolve => setTimeout(resolve, delay));
+      } else {
+        console.error('⚠️  MongoDB connection failed after all retries.');
+        console.error('⚠️  Server will continue but database features (auth, users) may not work.');
+        console.error('⚠️  The server will automatically retry connection in the background.');
+        // Continue trying in background
+        setTimeout(() => connectDB(3, delay * 2), delay * 2);
+      }
+    }
+  }
+};
+
+// Helper to get current IP
+const getCurrentIP = async () => {
   try {
-    const conn = await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/agrocropai', {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
+    const https = require('https');
+    return new Promise((resolve) => {
+      https.get('https://api.ipify.org', (res) => {
+        let data = '';
+        res.on('data', chunk => data += chunk);
+        res.on('end', () => resolve(data.trim()));
+        res.on('error', () => resolve('Unable to determine'));
+      }).on('error', () => resolve('Unable to determine'));
     });
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
-  } catch (error) {
-    console.error('Error connecting to MongoDB:', error.message);
-    process.exit(1);
+  } catch (err) {
+    return 'Unable to determine';
   }
 };
 
@@ -102,12 +197,6 @@ connectDB();
 const loadCSVOnStartup = async () => {
   try {
     await loadCSVData();
-    // Load yield data on startup
-    try {
-      await loadYieldData();
-    } catch (error) {
-      console.warn('Warning: Could not load yield data:', error.message);
-    }
     console.log('✓ CSV data loaded and cached');
   } catch (error) {
     console.warn('⚠ Warning: Could not load CSV file on startup:', error.message);

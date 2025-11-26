@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import api from '../utils/api';
 import { toast } from 'react-toastify';
@@ -19,30 +18,16 @@ import {
   FiInfo,
   FiChevronDown,
   FiChevronUp,
-  FiZap,
-  FiDatabase,
-  FiSearch,
-  FiX
+  FiZap
 } from 'react-icons/fi';
 import '../App.css';
 
 const CropRecommendation = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
   const [loading, setLoading] = useState(false);
   const [recommendations, setRecommendations] = useState(null);
   const [availableStates, setAvailableStates] = useState([]);
   const [expandedCrop, setExpandedCrop] = useState(null);
-  const [showDataSelector, setShowDataSelector] = useState(false);
-  const [csvData, setCsvData] = useState([]);
-  const [csvLoading, setCsvLoading] = useState(false);
-  const [csvFilters, setCsvFilters] = useState({
-    state: '',
-    season: '',
-    crop: '',
-  });
-  const [selectedRow, setSelectedRow] = useState(null);
   const [formData, setFormData] = useState({
     N: '',
     P: '',
@@ -54,27 +39,6 @@ const CropRecommendation = () => {
     States: user?.location?.state || '',
     season: 'Kharif',
   });
-
-  // Restore recommendations and form data from navigation state
-  useEffect(() => {
-    if (location.state?.recommendations) {
-      setRecommendations(location.state.recommendations);
-    }
-    if (location.state?.inputParams) {
-      const inputParams = location.state.inputParams;
-      setFormData({
-        N: inputParams.N?.toString() || '',
-        P: inputParams.P?.toString() || '',
-        K: inputParams.K?.toString() || '',
-        temperature: inputParams.temperature?.toString() || '',
-        humidity: inputParams.humidity?.toString() || '',
-        ph: inputParams.ph?.toString() || '',
-        updated_rainfall: inputParams.updated_rainfall?.toString() || inputParams.rainfall?.toString() || '',
-        States: inputParams.States || user?.location?.state || '',
-        season: inputParams.season || 'Kharif',
-      });
-    }
-  }, [location.state, user?.location?.state]);
 
   // Fetch available states on component mount
   useEffect(() => {
@@ -88,80 +52,6 @@ const CropRecommendation = () => {
     };
     fetchStates();
   }, []);
-
-  // Fetch CSV data when selector is opened
-  useEffect(() => {
-    if (showDataSelector) {
-      loadCSVData();
-    }
-  }, [showDataSelector, csvFilters]);
-
-  const loadCSVData = async () => {
-    setCsvLoading(true);
-    try {
-      const params = new URLSearchParams({
-        limit: '50',
-        offset: '0'
-      });
-      if (csvFilters.state) params.append('state', csvFilters.state);
-      if (csvFilters.season) params.append('season', csvFilters.season);
-      if (csvFilters.crop) params.append('crop', csvFilters.crop);
-
-      const response = await api.get(`/crops/csv-data?${params.toString()}`);
-      setCsvData(response.data.data || []);
-    } catch (error) {
-      console.error('Error loading CSV data:', error);
-      toast.error('Failed to load CSV data');
-    } finally {
-      setCsvLoading(false);
-    }
-  };
-
-  const handleFilterChange = (e) => {
-    setCsvFilters({
-      ...csvFilters,
-      [e.target.name]: e.target.value
-    });
-  };
-
-  const handleRowSelect = (row) => {
-    setSelectedRow(row);
-    
-    // Match state from CSV to available states (case-insensitive)
-    let matchedState = '';
-    if (row.States && availableStates.length > 0) {
-      const csvState = row.States.trim();
-      // Try exact match first
-      matchedState = availableStates.find(state => state.toLowerCase() === csvState.toLowerCase()) || '';
-      // If no exact match, try partial match
-      if (!matchedState) {
-        matchedState = availableStates.find(state => 
-          state.toLowerCase().includes(csvState.toLowerCase()) || 
-          csvState.toLowerCase().includes(state.toLowerCase())
-        ) || '';
-      }
-      // If still no match, use the CSV value (might be added to dropdown later)
-      if (!matchedState) {
-        matchedState = csvState;
-      }
-    } else if (row.States) {
-      matchedState = row.States.trim();
-    }
-    
-    setFormData({
-      N: row.N ? parseFloat(row.N).toFixed(2) : '',
-      P: row.P ? parseFloat(row.P).toFixed(2) : '',
-      K: row.K ? parseFloat(row.K).toFixed(2) : '',
-      temperature: row.temperature ? parseFloat(row.temperature).toFixed(2) : '',
-      humidity: row.humidity ? parseFloat(row.humidity).toFixed(2) : '',
-      ph: row.ph ? parseFloat(row.ph).toFixed(2) : '',
-      updated_rainfall: row.updated_rainfall ? parseFloat(row.updated_rainfall).toFixed(2) : (row.rainfall ? parseFloat(row.rainfall).toFixed(2) : ''),
-      States: matchedState || user?.location?.state || '',
-      season: row.season || 'Kharif',
-    });
-    setShowDataSelector(false);
-    toast.success('Form prefilled with selected data!');
-  };
 
   const handleChange = (e) => {
     setFormData({
@@ -232,168 +122,12 @@ const CropRecommendation = () => {
         <p className="page-subtitle">Get AI-powered crop recommendations based on soil nutrients, climate, and regional data</p>
       </div>
 
-      {/* CSV Data Selector Modal */}
-      {showDataSelector && (
-        <div className="data-selector-overlay" onClick={() => setShowDataSelector(false)}>
-          <div className="data-selector-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="data-selector-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                <FiDatabase size={24} color="var(--primary-green-dark)" />
-                <h3 style={{ margin: 0, color: 'var(--primary-green-dark)' }}>Select Data to Prefill</h3>
-              </div>
-              <button 
-                className="close-button"
-                onClick={() => setShowDataSelector(false)}
-                style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: '8px' }}
-              >
-                <FiX size={24} color="var(--gray-600)" />
-              </button>
-            </div>
-
-            {/* Filters */}
-            <div style={{ padding: '20px', borderBottom: '1px solid var(--gray-200)', background: 'var(--gray-50)' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '15px' }}>
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label style={{ fontSize: '13px', marginBottom: '6px' }}>Filter by State</label>
-                  <input
-                    type="text"
-                    name="state"
-                    value={csvFilters.state}
-                    onChange={handleFilterChange}
-                    placeholder="e.g., Kerala"
-                    style={{ padding: '8px 12px', fontSize: '14px' }}
-                  />
-                </div>
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label style={{ fontSize: '13px', marginBottom: '6px' }}>Filter by Season</label>
-                  <select
-                    name="season"
-                    value={csvFilters.season}
-                    onChange={handleFilterChange}
-                    style={{ padding: '8px 12px', fontSize: '14px' }}
-                  >
-                    <option value="">All Seasons</option>
-                    <option value="Kharif">Kharif</option>
-                    <option value="Rabi">Rabi</option>
-                    <option value="Zaid">Zaid</option>
-                    <option value="Perennial">Perennial</option>
-                  </select>
-                </div>
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label style={{ fontSize: '13px', marginBottom: '6px' }}>Filter by Crop</label>
-                  <input
-                    type="text"
-                    name="crop"
-                    value={csvFilters.crop}
-                    onChange={handleFilterChange}
-                    placeholder="e.g., Rice"
-                    style={{ padding: '8px 12px', fontSize: '14px' }}
-                  />
-                </div>
-              </div>
-              <button
-                onClick={loadCSVData}
-                className="btn btn-primary"
-                style={{ marginTop: '15px', padding: '10px 20px', fontSize: '14px' }}
-                disabled={csvLoading}
-              >
-                <FiSearch size={16} style={{ marginRight: '8px', verticalAlign: 'middle' }} />
-                {csvLoading ? 'Loading...' : 'Search'}
-              </button>
-            </div>
-
-            {/* Data Table */}
-            <div className="data-selector-content">
-              {csvLoading ? (
-                <div style={{ textAlign: 'center', padding: '40px', color: 'var(--gray-600)' }}>
-                  Loading data...
-                </div>
-              ) : csvData.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '40px', color: 'var(--gray-600)' }}>
-                  No data found. Try adjusting filters.
-                </div>
-              ) : (
-                <div className="csv-data-table">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>#</th>
-                        <th>Crop</th>
-                        <th>State</th>
-                        <th>Season</th>
-                        <th>N</th>
-                        <th>P</th>
-                        <th>K</th>
-                        <th>Temp</th>
-                        <th>Humidity</th>
-                        <th>pH</th>
-                        <th>Rainfall</th>
-                        <th>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {csvData.map((row, index) => (
-                        <tr 
-                          key={index}
-                          className={selectedRow === row ? 'selected-row' : ''}
-                          onClick={() => handleRowSelect(row)}
-                          style={{ cursor: 'pointer' }}
-                        >
-                          <td>{index + 1}</td>
-                          <td><strong>{row.label || 'N/A'}</strong></td>
-                          <td>{row.States || 'N/A'}</td>
-                          <td>{row.season || 'N/A'}</td>
-                          <td>{row.N?.toFixed(1) || 'N/A'}</td>
-                          <td>{row.P?.toFixed(1) || 'N/A'}</td>
-                          <td>{row.K?.toFixed(1) || 'N/A'}</td>
-                          <td>{row.temperature?.toFixed(1) || 'N/A'}°C</td>
-                          <td>{row.humidity?.toFixed(1) || 'N/A'}%</td>
-                          <td>{row.ph?.toFixed(2) || 'N/A'}</td>
-                          <td>{row.updated_rainfall?.toFixed(2) || row.rainfall?.toFixed(2) || 'N/A'}mm</td>
-                          <td>
-                            <button
-                              className="btn-prefill"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleRowSelect(row);
-                              }}
-                            >
-                              Use
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
       <div className="card" style={{ marginBottom: '30px' }}>
-        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div className="card-header-icon">
-              <FiCrop size={24} />
-            </div>
-            <h3 className="card-title">Input Parameters</h3>
+        <div className="card-header">
+          <div className="card-header-icon">
+            <FiCrop size={24} />
           </div>
-          <button
-            onClick={() => setShowDataSelector(true)}
-            className="btn btn-secondary"
-            style={{ 
-              padding: '10px 20px', 
-              fontSize: '14px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px'
-            }}
-          >
-            <FiDatabase size={16} />
-            Prefill from Data
-          </button>
+          <h3 className="card-title">Input Parameters</h3>
         </div>
 
         <form onSubmit={handleSubmit}>
@@ -497,7 +231,7 @@ const CropRecommendation = () => {
                 value={formData.ph}
                 onChange={handleChange}
                 placeholder="e.g., 6.5"
-                step="0.01"
+                step="0.1"
                 min="0"
                 max="14"
                 required
@@ -853,35 +587,6 @@ const CropRecommendation = () => {
                   )}
                 </div>
               ))}
-            </div>
-
-            {/* Analyze Yield Button */}
-            <div style={{ marginTop: '30px', padding: '20px', background: 'var(--green-gradient-light)', borderRadius: '12px', textAlign: 'center' }}>
-              <button
-                onClick={() => {
-                  navigate('/yield-prediction', {
-                    state: {
-                      fromRecommendations: true,
-                      recommendations: recommendations,
-                      inputParams: formData
-                    }
-                  });
-                }}
-                className="btn btn-primary"
-                style={{
-                  padding: '14px 32px',
-                  fontSize: '16px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '10px'
-                }}
-              >
-                <FiBarChart2 size={20} />
-                Analyze Yield & Get Enhanced Rankings
-              </button>
-              <p style={{ marginTop: '12px', fontSize: '14px', color: 'var(--gray-600)' }}>
-                Get comprehensive yield analysis, fertilizer requirements, and data-driven crop rankings
-              </p>
             </div>
           </div>
         </>

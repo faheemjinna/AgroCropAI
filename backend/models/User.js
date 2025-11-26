@@ -53,6 +53,18 @@ const userSchema = new mongoose.Schema({
     soilType: { type: String },
     irrigationType: { type: String, enum: ['rainfed', 'irrigated', 'mixed'], default: 'mixed' }
   },
+  // Persistent soil metrics for this user (used to prefill forms)
+  soilMetrics: {
+    N: { type: Number },
+    P: { type: Number },
+    K: { type: Number },
+    temperature: { type: Number },
+    humidity: { type: Number },
+    ph: { type: Number },
+    updated_rainfall: { type: Number },
+    States: { type: String, trim: true },
+    season: { type: String, trim: true }
+  },
   role: {
     type: String,
     enum: ['farmer', 'researcher', 'admin'],

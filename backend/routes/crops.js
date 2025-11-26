@@ -2,59 +2,9 @@ const express = require('express');
 const router = express.Router();
 const auth = require('../middleware/auth');
 const CropYield = require('../models/CropYield');
-const { loadCSVData, getCachedData } = require('../utils/csvLoader');
+const { loadCSVData, getCachedData, loadTestCSVData } = require('../utils/csvLoader');
 const { generateRecommendations } = require('../utils/cropRecommender');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
-const { loadYieldData, getYieldStats } = require('../utils/yieldDataLoader');
-
-// @route   GET /api/crops/csv-data
-// @desc    Get CSV data for prefilling forms
-// @access  Private
-router.get('/csv-data', auth, async (req, res) => {
-  try {
-    const { limit = 100, offset = 0, state, season, crop } = req.query;
-    
-    // Load CSV data
-    let csvData = getCachedData();
-    if (!csvData) {
-      csvData = await loadCSVData();
-    }
-
-    // Apply filters
-    let filteredData = csvData;
-    if (state) {
-      filteredData = filteredData.filter(r => 
-        r.States && r.States.toLowerCase().includes(state.toLowerCase())
-      );
-    }
-    if (season) {
-      filteredData = filteredData.filter(r => 
-        r.season && r.season.toLowerCase() === season.toLowerCase()
-      );
-    }
-    if (crop) {
-      filteredData = filteredData.filter(r => 
-        r.label && r.label.toLowerCase().includes(crop.toLowerCase())
-      );
-    }
-
-    // Paginate
-    const startIndex = parseInt(offset);
-    const endIndex = startIndex + parseInt(limit);
-    const paginatedData = filteredData.slice(startIndex, endIndex);
-
-    res.json({
-      data: paginatedData,
-      total: filteredData.length,
-      limit: parseInt(limit),
-      offset: parseInt(offset),
-      hasMore: endIndex < filteredData.length
-    });
-  } catch (error) {
-    console.error('Get CSV data error:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
-  }
-});
 
 // @route   GET /api/crops/states
 // @desc    Get all available states
@@ -84,6 +34,131 @@ router.get('/crops', auth, async (req, res) => {
     });
   } catch (error) {
     console.error('Get crops error:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// @route   GET /api/crops/test-samples
+// @desc    Get all records from Agrocrop_DB_1_test.csv for UI prefill
+// @access  Private
+router.get('/test-samples', auth, async (req, res) => {
+  try {
+    const data = await loadTestCSVData();
+
+    if (!data || data.length === 0) {
+      return res.status(500).json({
+        message: 'Test CSV data is empty. Please ensure Agrocrop_DB_1_test.csv contains valid data.'
+      });
+    }
+
+    const records = data.map((row, index) => ({
+      id: index,
+      index,
+      N: row.N,
+      P: row.P,
+      K: row.K,
+      temperature: row.temperature,
+      humidity: row.humidity,
+      ph: row.ph,
+      updated_rainfall: row.updated_rainfall,
+      States: row.States,
+      season: row.season,
+      label: row.label,
+      divisions: row.divisions,
+    }));
+
+    res.json({
+      count: records.length,
+      records,
+    });
+  } catch (error) {
+    console.error('Get test CSV samples error:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// @route   GET /api/crops/sample-crop-input
+// @desc    Get a sample set of input parameters for crop recommendation from CSV (test data)
+// @access  Private
+router.get('/sample-crop-input', auth, async (req, res) => {
+  try {
+    let csvData = getCachedData();
+    if (!csvData) {
+      csvData = await loadCSVData();
+    }
+
+    if (!csvData || csvData.length === 0) {
+      return res.status(500).json({
+        message: 'CSV data is empty. Please ensure Agrocrop_DB_1_train.csv contains valid data.'
+      });
+    }
+
+    // Use the first record as a deterministic sample
+    const sample = csvData[0];
+
+    const sampleInput = {
+      N: sample.N,
+      P: sample.P,
+      K: sample.K,
+      temperature: sample.temperature,
+      humidity: sample.humidity,
+      ph: sample.ph,
+      updated_rainfall: sample.updated_rainfall,
+      States: sample.States || '',
+      season: sample.season || 'Kharif'
+    };
+
+    res.json(sampleInput);
+  } catch (error) {
+    console.error('Get sample crop input error:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// @route   GET /api/crops/sample-yield-prediction
+// @desc    Get a sample set of input parameters for yield prediction from MongoDB (test data)
+// @access  Private
+router.get('/sample-yield-prediction', auth, async (req, res) => {
+  try {
+    // Get a recent record to base the sample on
+    const sample = await CropYield.findOne().sort({ year: -1 }).lean();
+
+    if (!sample) {
+      return res.status(404).json({
+        message: 'No yield data found in the database. Please import test data first.'
+      });
+    }
+
+    // Map dataset seasons to UI seasons where possible
+    const rawSeason = (sample.season || '').trim().toLowerCase();
+    let uiSeason = '';
+
+    if (rawSeason.includes('kharif') || rawSeason.includes('monsoon')) {
+      uiSeason = 'summer';
+    } else if (rawSeason.includes('rabi') || rawSeason.includes('winter')) {
+      uiSeason = 'winter';
+    } else if (rawSeason.includes('zaid') || rawSeason.includes('spring')) {
+      uiSeason = 'spring';
+    } else if (rawSeason.includes('autumn')) {
+      uiSeason = 'autumn';
+    } else {
+      // Fallback
+      uiSeason = 'summer';
+    }
+
+    const sampleInput = {
+      cropName: sample.crop || '',
+      season: uiSeason,
+      // These fields are not present in the yield DB; keep them empty so the user can adjust
+      expectedRainfall: '',
+      expectedTemperature: '',
+      // Use the user's existing farm size by default; this value is just a sensible example
+      farmSize: ''
+    };
+
+    res.json(sampleInput);
+  } catch (error) {
+    console.error('Get sample yield prediction input error:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 });
@@ -585,636 +660,6 @@ router.post('/predict-yield', auth, async (req, res) => {
   } catch (error) {
     console.error('Yield prediction error:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
-  }
-});
-
-// @route   POST /api/crops/analyze-yield
-// @desc    Comprehensive yield analysis with enhanced rankings
-// @access  Private
-router.post('/analyze-yield', auth, async (req, res) => {
-  try {
-    const { recommendations, inputParams } = req.body;
-
-    if (!recommendations || !recommendations.recommendations || !inputParams) {
-      return res.status(400).json({ 
-        message: 'Missing required data: recommendations and inputParams are required' 
-      });
-    }
-
-    // Load yield data
-    let yieldData = null;
-    try {
-      yieldData = await loadYieldData();
-    } catch (error) {
-      console.error('Error loading yield data:', error);
-      // Continue without yield data if file not found
-    }
-
-    const { N, P, K, temperature, humidity, ph, updated_rainfall, States, season } = inputParams;
-    const inputN = parseFloat(N) || 0;
-    const inputP = parseFloat(P) || 0;
-    const inputK = parseFloat(K) || 0;
-    const inputTemp = parseFloat(temperature) || 0;
-    const inputHumidity = parseFloat(humidity) || 0;
-    const inputPh = parseFloat(ph) || 0;
-    const inputRainfall = parseFloat(updated_rainfall) || 0;
-    const inputState = States || '';
-    const inputSeason = season || '';
-
-    // Get CSV data for crop-specific NPK requirements
-    let csvData = null;
-    try {
-      csvData = getCachedData();
-      if (!csvData) {
-        csvData = await loadCSVData();
-      }
-    } catch (error) {
-      console.error('Error loading CSV for NPK requirements:', error);
-    }
-
-    // Function to get crop-specific NPK requirements
-    const getCropNPKRequirements = (cropName, csvData) => {
-      if (!csvData || !cropName) {
-        return { n: 60, p: 40, k: 30 }; // Default values
-      }
-
-      const cropLower = cropName.toLowerCase().trim();
-      const matchingRecords = csvData.filter(record => {
-        const recordCrop = (record.label || '').toLowerCase().trim();
-        return recordCrop.includes(cropLower) || cropLower.includes(recordCrop);
-      });
-
-      if (matchingRecords.length > 0) {
-        // Calculate average NPK from CSV data for this crop
-        const nValues = matchingRecords.map(r => r.N).filter(n => n > 0);
-        const pValues = matchingRecords.map(r => r.P).filter(p => p > 0);
-        const kValues = matchingRecords.map(r => r.K).filter(k => k > 0);
-
-        const avgN = nValues.length > 0 ? nValues.reduce((a, b) => a + b, 0) / nValues.length : 60;
-        const avgP = pValues.length > 0 ? pValues.reduce((a, b) => a + b, 0) / pValues.length : 40;
-        const avgK = kValues.length > 0 ? kValues.reduce((a, b) => a + b, 0) / kValues.length : 30;
-
-        // Use 120% of average as optimal target (to account for growth needs)
-        return {
-          n: Math.max(40, Math.round(avgN * 1.2)),
-          p: Math.max(20, Math.round(avgP * 1.2)),
-          k: Math.max(20, Math.round(avgK * 1.2))
-        };
-      }
-
-      // Crop-specific defaults based on crop type
-      // Reuse cropLower already defined above
-      if (cropLower.includes('coconut')) return { n: 50, p: 30, k: 120 };
-      if (cropLower.includes('mango')) return { n: 100, p: 50, k: 80 };
-      if (cropLower.includes('coffee')) return { n: 120, p: 40, k: 60 };
-      if (cropLower.includes('pepper')) return { n: 80, p: 50, k: 100 };
-      if (cropLower.includes('cashew')) return { n: 70, p: 35, k: 50 };
-      if (cropLower.includes('rubber')) return { n: 100, p: 50, k: 80 };
-      if (cropLower.includes('arecanut')) return { n: 60, p: 40, k: 100 };
-      if (cropLower.includes('banana')) return { n: 150, p: 60, k: 200 };
-      if (cropLower.includes('rice')) return { n: 120, p: 60, k: 60 };
-      if (cropLower.includes('wheat')) return { n: 100, p: 50, k: 50 };
-      if (cropLower.includes('cotton')) return { n: 100, p: 50, k: 50 };
-      if (cropLower.includes('sugarcane')) return { n: 200, p: 80, k: 100 };
-      
-      return { n: 60, p: 40, k: 30 }; // Default
-    };
-
-    // Function to get crop-specific time to harvest
-    const getCropTimeToHarvest = (cropName, season) => {
-      const cropLower = cropName.toLowerCase();
-      
-      if (season === 'Perennial') {
-        if (cropLower.includes('coconut')) return '5-7 years';
-        if (cropLower.includes('mango')) return '4-6 years';
-        if (cropLower.includes('coffee')) return '3-4 years';
-        if (cropLower.includes('pepper')) return '2-3 years';
-        if (cropLower.includes('cashew')) return '3-5 years';
-        if (cropLower.includes('rubber')) return '6-7 years';
-        if (cropLower.includes('arecanut')) return '4-5 years';
-        return '3-5 years';
-      } else {
-        if (cropLower.includes('rice')) return '3-4 months';
-        if (cropLower.includes('wheat')) return '3-4 months';
-        if (cropLower.includes('cotton')) return '5-6 months';
-        if (cropLower.includes('sugarcane')) return '10-12 months';
-        if (cropLower.includes('banana')) return '9-12 months';
-        return '6-12 months';
-      }
-    };
-
-    // Analyze each crop
-    const enhancedRecommendations = recommendations.recommendations.map((crop, originalIndex) => {
-      const cropName = crop.crop_name || '';
-      
-      // Get crop-specific NPK requirements
-      const cropNPK = getCropNPKRequirements(cropName, csvData);
-      const targetN = cropNPK.n;
-      const targetP = cropNPK.p;
-      const targetK = cropNPK.k;
-      
-      // Get yield statistics from CSV
-      let yieldStats = null;
-      if (yieldData && inputState) {
-        yieldStats = getYieldStats(cropName, inputState);
-      }
-
-      // Calculate yield potential based on NPK deficiencies (crop-specific)
-      const pDeficiency = Math.max(0, targetP - inputP);
-      const nDeficiency = Math.max(0, targetN - inputN);
-      const kDeficiency = Math.max(0, targetK - inputK);
-      const kAdequacy = inputK >= targetK * 0.7 ? 1 : inputK / (targetK * 0.7);
-
-      // Yield reduction factors (crop-specific based on target requirements)
-      const pReduction = Math.min(0.7, (pDeficiency / targetP) * 0.7); // Up to 70% reduction based on % deficiency
-      const nReduction = Math.min(0.5, (nDeficiency / targetN) * 0.5); // Up to 50% reduction based on % deficiency
-      const kReduction = Math.min(0.3, (kDeficiency / targetK) * 0.3); // Up to 30% reduction for K deficiency
-      const humidityRisk = inputHumidity > 85 ? 0.15 : 0; // Disease risk
-      const rainfallRisk = inputRainfall > 200 ? 0.1 : 0; // Waterlogging risk
-
-      // Base yield from CSV or estimate
-      let baseYield = 0;
-      let yieldUnit = 'tons/hectare/year';
-      
-      if (yieldStats && yieldStats.averageYield > 0) {
-        baseYield = yieldStats.averageYield;
-      } else {
-        // Estimate based on crop type (perennial crops)
-        const cropLower = cropName.toLowerCase();
-        if (cropLower.includes('coconut')) baseYield = 80; // nuts per tree/year
-        else if (cropLower.includes('mango')) baseYield = 8; // tons/ha/year
-        else if (cropLower.includes('coffee')) baseYield = 1.5; // tons/ha/year
-        else if (cropLower.includes('pepper')) baseYield = 2; // tons/ha/year
-        else if (cropLower.includes('cashew')) baseYield = 1.2; // tons/ha/year
-        else if (cropLower.includes('rubber')) baseYield = 1.5; // tons/ha/year
-        else if (cropLower.includes('arecanut')) baseYield = 2.5; // tons/ha/year
-        else baseYield = 2; // Default estimate
-      }
-
-      // Calculate realistic yield ranges
-      const lowYield = baseYield * (1 - pReduction - nReduction - kReduction - humidityRisk - rainfallRisk);
-      const highYield = baseYield * (1 - humidityRisk - rainfallRisk * 0.5); // With fertilizer amendment
-
-      // Crop-specific fertilizer requirements
-      const pRequired = Math.max(0, targetP - inputP);
-      const nRequired = Math.max(0, targetN - inputN);
-      const kRequired = Math.max(0, targetK - inputK);
-
-      // Estimated fertilizer costs (INR per hectare) - prices vary by nutrient
-      // Urea (N): ~30 INR/kg, DAP (P): ~50 INR/kg, MOP (K): ~40 INR/kg
-      const pCost = pRequired * 50; // DAP or SSP
-      const nCost = nRequired * 30; // Urea
-      const kCost = kRequired * 40; // MOP (Muriate of Potash)
-      const totalFertilizerCost = pCost + nCost + kCost;
-
-      // Get crop-specific time to harvest
-      const timeToHarvest = getCropTimeToHarvest(cropName, inputSeason);
-
-      // Calculate comprehensive score
-      const dataEvidenceWeight = yieldStats ? Math.min(0.3, 0.1 + (yieldStats.recordCount * 0.02)) : 0.05;
-      const npkMatchWeight = 0.25;
-      const climateMatchWeight = 0.20;
-      const yieldPotentialWeight = 0.15;
-      const regionalSuccessWeight = 0.10;
-
-      // NPK Match Score (crop-specific)
-      const npkScore = Math.max(0, 1 - (pReduction * 0.4 + nReduction * 0.4 + kReduction * 0.2));
-
-      // Climate Match Score (from original recommendation)
-      const climateScore = crop.suitability_factors?.climate_match === 'excellent' ? 0.9 :
-                          crop.suitability_factors?.climate_match === 'good' ? 0.7 :
-                          crop.suitability_factors?.climate_match === 'moderate' ? 0.5 : 0.3;
-
-      // Yield Potential Score
-      const yieldScore = Math.min(1, (lowYield + highYield) / (2 * Math.max(baseYield, 1)));
-
-      // Regional Success Score
-      const regionalScore = yieldStats ? Math.min(1, yieldStats.recordCount / 10) : 0.5;
-
-      // Final Score
-      const finalScore = 
-        (dataEvidenceWeight * (yieldStats ? 0.8 : 0.3)) +
-        (npkMatchWeight * npkScore) +
-        (climateMatchWeight * climateScore) +
-        (yieldPotentialWeight * yieldScore) +
-        (regionalSuccessWeight * regionalScore);
-
-      // Determine suitability levels
-      const getSuitabilityLevel = (score) => {
-        if (score >= 0.8) return 'excellent';
-        if (score >= 0.6) return 'good';
-        if (score >= 0.4) return 'moderate';
-        return 'poor';
-      };
-
-      return {
-        ...crop,
-        originalRank: originalIndex + 1,
-        finalConfidenceScore: Math.round(finalScore * 1000) / 1000,
-        yieldAnalysis: {
-          expectedYieldRange: {
-            low: Math.round(lowYield * 100) / 100,
-            high: Math.round(highYield * 100) / 100,
-            unit: yieldUnit,
-            lowScenario: `Under current soil conditions (P=${inputP}): ${Math.round(lowYield * 100) / 100} ${yieldUnit}`,
-            highScenario: `With P amendment to optimal levels: ${Math.round(highYield * 100) / 100} ${yieldUnit}`
-          },
-          yieldLimitingFactors: [
-            inputP < targetP * 0.5 ? `Severe P deficiency (requires ${Math.round(pRequired)} kg/ha supplementation, target: ${targetP} kg/ha)` : null,
-            inputN < targetN * 0.5 ? `Nitrogen below optimal (requires ${Math.round(nRequired)} kg/ha, target: ${targetN} kg/ha)` : null,
-            inputK < targetK * 0.5 ? `Potassium below optimal (requires ${Math.round(kRequired)} kg/ha, target: ${targetK} kg/ha)` : null,
-            inputHumidity > 85 ? 'High humidity disease pressure' : null,
-            inputRainfall > 200 ? 'Waterlogging risk from high rainfall' : null
-          ].filter(f => f !== null),
-          fertilizerAmendmentRequirements: {
-            P: { required: Math.round(pRequired), cost: Math.round(pCost), target: targetP },
-            N: { required: Math.round(nRequired), cost: Math.round(nCost), target: targetN },
-            K: { required: Math.round(kRequired), cost: Math.round(kCost), target: targetK },
-            totalCost: Math.round(totalFertilizerCost),
-            summary: `N: ${nRequired > 0 ? `Add ${Math.round(nRequired)} kg/ha (₹${Math.round(nCost)})` : 'Adequate'} | P: ${pRequired > 0 ? `Add ${Math.round(pRequired)} kg/ha (₹${Math.round(pCost)})` : 'Adequate'} | K: ${kRequired > 0 ? `Add ${Math.round(kRequired)} kg/ha (₹${Math.round(kCost)})` : 'Adequate'}`
-          },
-          timeToFirstHarvest: timeToHarvest,
-          marketViability: 'High domestic demand, stable prices, established supply chains in Tamil Nadu'
-        },
-        enhancedSuitabilityFactors: {
-          npkMatch: getSuitabilityLevel(npkScore),
-          climateMatch: crop.suitability_factors?.climate_match || 'moderate',
-          rainfallMatch: crop.suitability_factors?.rainfall_match || 'moderate',
-          regionalSuccess: yieldStats && yieldStats.recordCount > 5 ? 'high' : 
-                          yieldStats && yieldStats.recordCount > 0 ? 'medium' : 'low',
-          seasonMatch: crop.suitability_factors?.season_match || 'good',
-          phMatch: crop.suitability_factors?.ph_match || 'good',
-          yieldPotential: yieldScore > 0.7 ? 'high' : yieldScore > 0.4 ? 'medium' : 'low'
-        },
-        dataSupportLevel: yieldStats && yieldStats.recordCount >= 5 ? 'Strong' :
-                         yieldStats && yieldStats.recordCount >= 1 ? 'Moderate' :
-                         crop.csv_evidence?.matching_records > 0 ? 'Limited' : 'Speculative',
-        keySuccessRequirements: [
-          inputP < targetP * 0.5 ? `Must amend P to ${targetP}+ kg/ha before planting (₹${Math.round(pCost)}/ha)` : null,
-          inputN < targetN * 0.5 ? `Must amend N to ${targetN}+ kg/ha before planting (₹${Math.round(nCost)}/ha)` : null,
-          inputK < targetK * 0.5 ? `Consider K amendment to ${targetK}+ kg/ha (₹${Math.round(kCost)}/ha)` : null,
-          inputRainfall > 200 ? 'Ensure excellent drainage for high rainfall' : null,
-          inputHumidity > 85 ? 'Implement fungicide program for humidity control' : null,
-          'Use disease-resistant varieties'
-        ].filter(r => r !== null),
-        csvYieldStats: yieldStats ? {
-          recordCount: yieldStats.recordCount,
-          averageYield: Math.round(yieldStats.averageYield * 100) / 100,
-          minYield: Math.round(yieldStats.minYield * 100) / 100,
-          maxYield: Math.round(yieldStats.maxYield * 100) / 100,
-          stdDev: Math.round(yieldStats.stdDevYield * 100) / 100
-        } : null
-      };
-    });
-
-    // Sort by final score and assign new ranks
-    enhancedRecommendations.sort((a, b) => b.finalConfidenceScore - a.finalConfidenceScore);
-    const finalRankings = enhancedRecommendations.map((crop, index) => ({
-      ...crop,
-      finalRank: index + 1,
-      positionChange: crop.originalRank - (index + 1), // Positive = moved up, Negative = moved down
-      positionChangeText: crop.originalRank === (index + 1) ? 'No change' :
-                         crop.originalRank > (index + 1) ? `Raised ${crop.originalRank - (index + 1)} position${crop.originalRank - (index + 1) > 1 ? 's' : ''}` :
-                         `Decreased ${(index + 1) - crop.originalRank} position${(index + 1) - crop.originalRank > 1 ? 's' : ''}`
-    }));
-
-    // Summary analysis
-    const summary = {
-      totalCropsAnalyzed: finalRankings.length,
-      top3Crops: finalRankings.slice(0, 3).map(c => ({
-        name: c.crop_name,
-        rank: c.finalRank,
-        score: c.finalConfidenceScore,
-        yieldRange: c.yieldAnalysis.expectedYieldRange
-      })),
-      majorRankingChanges: finalRankings
-        .filter(c => Math.abs(c.positionChange) >= 2)
-        .map(c => ({
-          crop: c.crop_name,
-          change: c.positionChangeText,
-          reason: c.yieldAnalysis.yieldLimitingFactors[0] || 'Data-driven re-evaluation'
-        })),
-      criticalWarnings: [
-        inputP < 10 ? `Severe Phosphorus deficiency (P=${inputP}) will significantly impact profitability. Recommended soil improvement before crop establishment.` : null,
-        inputHumidity > 85 ? `High humidity (${inputHumidity}%) increases disease pressure. Fungicide program essential.` : null,
-        inputRainfall > 200 ? `Heavy rainfall (${inputRainfall}mm) requires excellent drainage systems.` : null
-      ].filter(w => w !== null),
-      estimatedInvestment: {
-        top3Average: Math.round(finalRankings.slice(0, 3).reduce((sum, c) => sum + c.yieldAnalysis.fertilizerAmendmentRequirements.totalCost, 0) / 3),
-        breakdown: 'Land preparation: ₹15,000-25,000/ha, Fertilizer amendments: ₹' + 
-                   Math.round(finalRankings[0]?.yieldAnalysis?.fertilizerAmendmentRequirements?.totalCost || 0) + 
-                   '/ha, Planting material: ₹20,000-40,000/ha, First-year maintenance: ₹30,000-50,000/ha'
-      }
-    };
-
-    res.json({
-      success: true,
-      inputParameters: inputParams,
-      enhancedRecommendations: finalRankings,
-      summary,
-      analysisDate: new Date().toISOString()
-    });
-
-  } catch (error) {
-    console.error('Yield analysis error:', error);
-    res.status(500).json({ 
-      message: 'Server error during yield analysis', 
-      error: error.message 
-    });
-  }
-});
-
-// @route   POST /api/crops/analyze-single-crop
-// @desc    Analyze yield for a single crop
-// @access  Private
-router.post('/analyze-single-crop', auth, async (req, res) => {
-  try {
-    const { cropName, inputParams } = req.body;
-
-    if (!cropName || !inputParams) {
-      return res.status(400).json({ 
-        message: 'Missing required data: cropName and inputParams are required' 
-      });
-    }
-
-    // Load yield data and CSV data
-    let yieldData = null;
-    let csvData = null;
-    try {
-      yieldData = await loadYieldData();
-    } catch (error) {
-      console.error('Error loading yield data:', error);
-    }
-    
-    try {
-      csvData = getCachedData();
-      if (!csvData) {
-        csvData = await loadCSVData();
-      }
-    } catch (error) {
-      console.error('Error loading CSV for NPK requirements:', error);
-    }
-
-    const { N, P, K, temperature, humidity, ph, updated_rainfall, States, season } = inputParams;
-    const inputN = parseFloat(N) || 0;
-    const inputP = parseFloat(P) || 0;
-    const inputK = parseFloat(K) || 0;
-    const inputTemp = parseFloat(temperature) || 0;
-    const inputHumidity = parseFloat(humidity) || 0;
-    const inputPh = parseFloat(ph) || 0;
-    const inputRainfall = parseFloat(updated_rainfall) || 0;
-    const inputState = States || '';
-    const inputSeason = season || '';
-
-    // Get crop-specific NPK requirements (reuse function from above)
-    const getCropNPKRequirements = (cropName, csvData) => {
-      if (!csvData || !cropName) {
-        return { n: 60, p: 40, k: 30 };
-      }
-
-      const cropLower = cropName.toLowerCase().trim();
-      const matchingRecords = csvData.filter(record => {
-        const recordCrop = (record.label || '').toLowerCase().trim();
-        return recordCrop.includes(cropLower) || cropLower.includes(recordCrop);
-      });
-
-      if (matchingRecords.length > 0) {
-        const nValues = matchingRecords.map(r => r.N).filter(n => n > 0);
-        const pValues = matchingRecords.map(r => r.P).filter(p => p > 0);
-        const kValues = matchingRecords.map(r => r.K).filter(k => k > 0);
-
-        const avgN = nValues.length > 0 ? nValues.reduce((a, b) => a + b, 0) / nValues.length : 60;
-        const avgP = pValues.length > 0 ? pValues.reduce((a, b) => a + b, 0) / pValues.length : 40;
-        const avgK = kValues.length > 0 ? kValues.reduce((a, b) => a + b, 0) / kValues.length : 30;
-
-        return {
-          n: Math.max(40, Math.round(avgN * 1.2)),
-          p: Math.max(20, Math.round(avgP * 1.2)),
-          k: Math.max(20, Math.round(avgK * 1.2))
-        };
-      }
-
-      // Reuse cropLower already defined above
-      if (cropLower.includes('coconut')) return { n: 50, p: 30, k: 120 };
-      if (cropLower.includes('mango')) return { n: 100, p: 50, k: 80 };
-      if (cropLower.includes('coffee')) return { n: 120, p: 40, k: 60 };
-      if (cropLower.includes('pepper')) return { n: 80, p: 50, k: 100 };
-      if (cropLower.includes('cashew')) return { n: 70, p: 35, k: 50 };
-      if (cropLower.includes('rubber')) return { n: 100, p: 50, k: 80 };
-      if (cropLower.includes('arecanut')) return { n: 60, p: 40, k: 100 };
-      if (cropLower.includes('banana')) return { n: 150, p: 60, k: 200 };
-      if (cropLower.includes('rice')) return { n: 120, p: 60, k: 60 };
-      if (cropLower.includes('wheat')) return { n: 100, p: 50, k: 50 };
-      if (cropLower.includes('cotton')) return { n: 100, p: 50, k: 50 };
-      if (cropLower.includes('sugarcane')) return { n: 200, p: 80, k: 100 };
-      
-      return { n: 60, p: 40, k: 30 };
-    };
-
-    const getCropTimeToHarvest = (cropName, season) => {
-      const cropLower = cropName.toLowerCase();
-      
-      if (season === 'Perennial') {
-        if (cropLower.includes('coconut')) return '5-7 years';
-        if (cropLower.includes('mango')) return '4-6 years';
-        if (cropLower.includes('coffee')) return '3-4 years';
-        if (cropLower.includes('pepper')) return '2-3 years';
-        if (cropLower.includes('cashew')) return '3-5 years';
-        if (cropLower.includes('rubber')) return '6-7 years';
-        if (cropLower.includes('arecanut')) return '4-5 years';
-        return '3-5 years';
-      } else {
-        if (cropLower.includes('rice')) return '3-4 months';
-        if (cropLower.includes('wheat')) return '3-4 months';
-        if (cropLower.includes('cotton')) return '5-6 months';
-        if (cropLower.includes('sugarcane')) return '10-12 months';
-        if (cropLower.includes('banana')) return '9-12 months';
-        return '6-12 months';
-      }
-    };
-
-    // Get crop-specific NPK requirements
-    const cropNPK = getCropNPKRequirements(cropName, csvData);
-    const targetN = cropNPK.n;
-    const targetP = cropNPK.p;
-    const targetK = cropNPK.k;
-
-    // Get yield statistics from CSV
-    let yieldStats = null;
-    if (yieldData && inputState) {
-      yieldStats = getYieldStats(cropName, inputState);
-    }
-
-    // Calculate yield potential based on NPK deficiencies (crop-specific)
-    const pDeficiency = Math.max(0, targetP - inputP);
-    const nDeficiency = Math.max(0, targetN - inputN);
-    const kDeficiency = Math.max(0, targetK - inputK);
-    const kAdequacy = inputK >= targetK * 0.7 ? 1 : inputK / (targetK * 0.7);
-
-    // Yield reduction factors (crop-specific)
-    const pReduction = Math.min(0.7, (pDeficiency / targetP) * 0.7);
-    const nReduction = Math.min(0.5, (nDeficiency / targetN) * 0.5);
-    const kReduction = Math.min(0.3, (kDeficiency / targetK) * 0.3);
-    const humidityRisk = inputHumidity > 85 ? 0.15 : 0;
-    const rainfallRisk = inputRainfall > 200 ? 0.1 : 0;
-
-    // Base yield from CSV or estimate
-    let baseYield = 0;
-    let yieldUnit = 'tons/hectare/year';
-    
-    if (yieldStats && yieldStats.averageYield > 0) {
-      baseYield = yieldStats.averageYield;
-    } else {
-      const cropLower = cropName.toLowerCase();
-      if (cropLower.includes('coconut')) baseYield = 80;
-      else if (cropLower.includes('mango')) baseYield = 8;
-      else if (cropLower.includes('coffee')) baseYield = 1.5;
-      else if (cropLower.includes('pepper')) baseYield = 2;
-      else if (cropLower.includes('cashew')) baseYield = 1.2;
-      else if (cropLower.includes('rubber')) baseYield = 1.5;
-      else if (cropLower.includes('arecanut')) baseYield = 2.5;
-      else baseYield = 2;
-    }
-
-    // Calculate realistic yield ranges
-    const lowYield = baseYield * (1 - pReduction - nReduction - kReduction - humidityRisk - rainfallRisk);
-    const highYield = baseYield * (1 - humidityRisk - rainfallRisk * 0.5);
-
-    // Crop-specific fertilizer requirements
-    const pRequired = Math.max(0, targetP - inputP);
-    const nRequired = Math.max(0, targetN - inputN);
-    const kRequired = Math.max(0, targetK - inputK);
-
-    // Estimated fertilizer costs (INR per hectare)
-    const pCost = pRequired * 50; // DAP or SSP
-    const nCost = nRequired * 30; // Urea
-    const kCost = kRequired * 40; // MOP
-    const totalFertilizerCost = pCost + nCost + kCost;
-
-    // Get crop-specific time to harvest
-    const timeToHarvest = getCropTimeToHarvest(cropName, inputSeason);
-
-    // Calculate comprehensive score
-    const dataEvidenceWeight = yieldStats ? Math.min(0.3, 0.1 + (yieldStats.recordCount * 0.02)) : 0.05;
-    const npkMatchWeight = 0.25;
-    const climateMatchWeight = 0.20;
-    const yieldPotentialWeight = 0.15;
-    const regionalSuccessWeight = 0.10;
-
-    // NPK Match Score (crop-specific)
-    const npkScore = Math.max(0, 1 - (pReduction * 0.4 + nReduction * 0.4 + kReduction * 0.2));
-
-    // Climate Match Score (simplified assessment)
-    let climateScore = 0.7; // Default moderate
-    if (inputTemp >= 20 && inputTemp <= 35 && inputHumidity >= 60 && inputHumidity <= 90) {
-      climateScore = 0.9;
-    } else if (inputTemp >= 15 && inputTemp <= 40 && inputHumidity >= 50 && inputHumidity <= 95) {
-      climateScore = 0.7;
-    } else {
-      climateScore = 0.5;
-    }
-
-    // Yield Potential Score
-    const yieldScore = Math.min(1, (lowYield + highYield) / (2 * Math.max(baseYield, 1)));
-
-    // Regional Success Score
-    const regionalScore = yieldStats ? Math.min(1, yieldStats.recordCount / 10) : 0.5;
-
-    // Final Score
-    const finalScore = 
-      (dataEvidenceWeight * (yieldStats ? 0.8 : 0.3)) +
-      (npkMatchWeight * npkScore) +
-      (climateMatchWeight * climateScore) +
-      (yieldPotentialWeight * yieldScore) +
-      (regionalSuccessWeight * regionalScore);
-
-    // Determine suitability levels
-    const getSuitabilityLevel = (score) => {
-      if (score >= 0.8) return 'excellent';
-      if (score >= 0.6) return 'good';
-      if (score >= 0.4) return 'moderate';
-      return 'poor';
-    };
-
-    // Yield limiting factors (crop-specific)
-    const yieldLimitingFactors = [];
-    if (inputP < targetP * 0.5) yieldLimitingFactors.push(`Severe P deficiency (requires ${Math.round(pRequired)} kg/ha supplementation, target: ${targetP} kg/ha)`);
-    if (inputN < targetN * 0.5) yieldLimitingFactors.push(`Nitrogen below optimal (requires ${Math.round(nRequired)} kg/ha, target: ${targetN} kg/ha)`);
-    if (inputK < targetK * 0.5) yieldLimitingFactors.push(`Potassium below optimal (requires ${Math.round(kRequired)} kg/ha, target: ${targetK} kg/ha)`);
-    if (inputHumidity > 85) yieldLimitingFactors.push('High humidity disease pressure');
-    if (inputRainfall > 200) yieldLimitingFactors.push('Waterlogging risk from high rainfall');
-    if (yieldLimitingFactors.length === 0) yieldLimitingFactors.push('Conditions are generally favorable');
-
-    // Key success requirements (crop-specific)
-    const keySuccessRequirements = [];
-    if (inputP < targetP * 0.5) keySuccessRequirements.push(`Must amend P to ${targetP}+ kg/ha before planting (₹${Math.round(pCost)}/ha)`);
-    if (inputN < targetN * 0.5) keySuccessRequirements.push(`Must amend N to ${targetN}+ kg/ha before planting (₹${Math.round(nCost)}/ha)`);
-    if (inputK < targetK * 0.5) keySuccessRequirements.push(`Consider K amendment to ${targetK}+ kg/ha (₹${Math.round(kCost)}/ha)`);
-    if (inputRainfall > 200) keySuccessRequirements.push('Ensure excellent drainage for high rainfall');
-    if (inputHumidity > 85) keySuccessRequirements.push('Implement fungicide program for humidity control');
-    keySuccessRequirements.push('Use disease-resistant varieties');
-
-    const analysis = {
-      cropName,
-      finalConfidenceScore: Math.round(finalScore * 1000) / 1000,
-      yieldAnalysis: {
-        expectedYieldRange: {
-          low: Math.round(lowYield * 100) / 100,
-          high: Math.round(highYield * 100) / 100,
-          unit: yieldUnit,
-          lowScenario: `Under current soil conditions (P=${inputP}): ${Math.round(lowYield * 100) / 100} ${yieldUnit}`,
-          highScenario: `With P amendment to optimal levels: ${Math.round(highYield * 100) / 100} ${yieldUnit}`
-        },
-        yieldLimitingFactors,
-        fertilizerAmendmentRequirements: {
-          P: { required: Math.round(pRequired), cost: Math.round(pCost), target: targetP },
-          N: { required: Math.round(nRequired), cost: Math.round(nCost), target: targetN },
-          K: { required: Math.round(kRequired), cost: Math.round(kCost), target: targetK },
-          totalCost: Math.round(totalFertilizerCost),
-          summary: `N: ${nRequired > 0 ? `Add ${Math.round(nRequired)} kg/ha (₹${Math.round(nCost)})` : 'Adequate'} | P: ${pRequired > 0 ? `Add ${Math.round(pRequired)} kg/ha (₹${Math.round(pCost)})` : 'Adequate'} | K: ${kRequired > 0 ? `Add ${Math.round(kRequired)} kg/ha (₹${Math.round(kCost)})` : 'Adequate'}`
-        },
-        timeToFirstHarvest: timeToHarvest,
-        marketViability: 'High domestic demand, stable prices, established supply chains'
-      },
-      suitabilityFactors: {
-        npkMatch: getSuitabilityLevel(npkScore),
-        climateMatch: getSuitabilityLevel(climateScore),
-        rainfallMatch: inputRainfall > 200 ? 'moderate' : inputRainfall > 100 ? 'good' : 'excellent',
-        regionalSuccess: yieldStats && yieldStats.recordCount > 5 ? 'high' : 
-                        yieldStats && yieldStats.recordCount > 0 ? 'medium' : 'low',
-        seasonMatch: 'good',
-        phMatch: inputPh >= 5.5 && inputPh <= 7.5 ? 'excellent' : inputPh >= 5 && inputPh <= 8 ? 'good' : 'moderate',
-        yieldPotential: yieldScore > 0.7 ? 'high' : yieldScore > 0.4 ? 'medium' : 'low'
-      },
-      dataSupportLevel: yieldStats && yieldStats.recordCount >= 5 ? 'Strong' :
-                       yieldStats && yieldStats.recordCount >= 1 ? 'Moderate' :
-                       'Limited',
-      keySuccessRequirements,
-      csvYieldStats: yieldStats ? {
-        recordCount: yieldStats.recordCount,
-        averageYield: Math.round(yieldStats.averageYield * 100) / 100,
-        minYield: Math.round(yieldStats.minYield * 100) / 100,
-        maxYield: Math.round(yieldStats.maxYield * 100) / 100,
-        stdDev: Math.round(yieldStats.stdDevYield * 100) / 100,
-        averageFertilizer: Math.round(yieldStats.averageFertilizer * 100) / 100,
-        averagePesticide: Math.round(yieldStats.averagePesticide * 100) / 100
-      } : null,
-      comprehensiveReasoning: `Based on ${yieldStats ? yieldStats.recordCount + ' historical records' : 'general agricultural knowledge'} for ${cropName} in ${inputState}, the crop shows ${getSuitabilityLevel(finalScore)} suitability under the given conditions. ${inputP < 10 ? 'The severe Phosphorus deficiency (P=' + inputP + ') significantly impacts yield potential and requires immediate amendment. ' : ''}${inputHumidity > 85 ? 'High humidity levels (' + inputHumidity + '%) increase disease pressure, requiring proactive management. ' : ''}${inputRainfall > 200 ? 'Heavy rainfall (' + inputRainfall + 'mm) necessitates excellent drainage systems. ' : ''}With proper fertilizer amendments and management practices, realistic yields range from ${Math.round(lowYield * 100) / 100} to ${Math.round(highYield * 100) / 100} ${yieldUnit}.`
-    };
-
-    res.json({
-      success: true,
-      inputParameters: inputParams,
-      analysis,
-      analysisDate: new Date().toISOString()
-    });
-
-  } catch (error) {
-    console.error('Single crop analysis error:', error);
-    res.status(500).json({ 
-      message: 'Server error during crop analysis', 
-      error: error.message 
-    });
   }
 });
 

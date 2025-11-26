@@ -21,7 +21,7 @@ router.get('/profile', auth, async (req, res) => {
 // @access  Private
 router.put('/profile', auth, async (req, res) => {
   try {
-    const { firstName, lastName, phone, location, farmDetails } = req.body;
+    const { firstName, lastName, phone, location, farmDetails, soilMetrics } = req.body;
     
     const user = await User.findById(req.user._id);
     
@@ -128,6 +128,48 @@ router.put('/profile', auth, async (req, res) => {
       });
       
       user.farmDetails = updatedFarmDetails;
+    }
+
+    // Update persistent soil metrics (used to prefill forms across the app)
+    if (soilMetrics) {
+      const updatedSoilMetrics = { ...(user.soilMetrics || {}) };
+
+      if (soilMetrics.N !== undefined && soilMetrics.N !== null && soilMetrics.N !== '') {
+        updatedSoilMetrics.N = parseFloat(soilMetrics.N);
+      }
+      if (soilMetrics.P !== undefined && soilMetrics.P !== null && soilMetrics.P !== '') {
+        updatedSoilMetrics.P = parseFloat(soilMetrics.P);
+      }
+      if (soilMetrics.K !== undefined && soilMetrics.K !== null && soilMetrics.K !== '') {
+        updatedSoilMetrics.K = parseFloat(soilMetrics.K);
+      }
+      if (soilMetrics.temperature !== undefined && soilMetrics.temperature !== null && soilMetrics.temperature !== '') {
+        updatedSoilMetrics.temperature = parseFloat(soilMetrics.temperature);
+      }
+      if (soilMetrics.humidity !== undefined && soilMetrics.humidity !== null && soilMetrics.humidity !== '') {
+        updatedSoilMetrics.humidity = parseFloat(soilMetrics.humidity);
+      }
+      if (soilMetrics.ph !== undefined && soilMetrics.ph !== null && soilMetrics.ph !== '') {
+        updatedSoilMetrics.ph = parseFloat(soilMetrics.ph);
+      }
+      if (soilMetrics.updated_rainfall !== undefined && soilMetrics.updated_rainfall !== null && soilMetrics.updated_rainfall !== '') {
+        updatedSoilMetrics.updated_rainfall = parseFloat(soilMetrics.updated_rainfall);
+      }
+      if (soilMetrics.States !== undefined && soilMetrics.States !== null) {
+        updatedSoilMetrics.States = soilMetrics.States.trim() || undefined;
+      }
+      if (soilMetrics.season !== undefined && soilMetrics.season !== null) {
+        updatedSoilMetrics.season = soilMetrics.season.trim() || undefined;
+      }
+
+      // Clean up undefined values
+      Object.keys(updatedSoilMetrics).forEach((key) => {
+        if (updatedSoilMetrics[key] === undefined) {
+          delete updatedSoilMetrics[key];
+        }
+      });
+
+      user.soilMetrics = updatedSoilMetrics;
     }
     
     await user.save();

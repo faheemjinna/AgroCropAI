@@ -101,8 +101,9 @@
 .logo-icon {
   width: 45px;
   height: 45px;
-  background: var(--green-gradient);
+  background: #ffffff;
   border-radius: 12px;
+  border: 2px solid var(--primary-green);
   display: -webkit-box;
   display: -ms-flexbox;
   display: flex;
@@ -312,6 +313,200 @@
   -webkit-box-align: center;
   -ms-flex-align: center;
   align-items: center;
+}
+
+/* Agrobot Chat Widget */
+.agrobot-toggle-button {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 1500;
+  background: var(--green-gradient);
+  color: #ffffff;
+  border: none;
+  border-radius: 999px;
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 10px 30px rgba(16, 185, 129, 0.5);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.agrobot-toggle-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 40px rgba(16, 185, 129, 0.6);
+}
+
+.agrobot-toggle-label {
+  letter-spacing: 0.4px;
+}
+
+.agrobot-chat-panel {
+  position: fixed;
+  bottom: 100px;
+  right: 24px;
+  width: 360px;
+  max-width: 90vw;
+  height: 520px;
+  background: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 1600;
+  animation: slideUp 0.3s ease;
+}
+
+.agrobot-chat-header {
+  padding: 16px 18px;
+  border-bottom: 1px solid #e5e7eb;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.08) 0%, rgba(16, 185, 129, 0.03) 100%);
+}
+
+.agrobot-chat-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.agrobot-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--green-gradient);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.agrobot-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #064e3b;
+}
+
+.agrobot-subtitle {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.agrobot-close-button {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: #6b7280;
+  padding: 4px;
+  border-radius: 999px;
+  transition: all 0.2s ease;
+}
+
+.agrobot-close-button:hover {
+  background: #e5e7eb;
+}
+
+.agrobot-chat-body {
+  flex: 1;
+  padding: 12px 14px;
+  overflow-y: auto;
+  background: #f9fafb;
+}
+
+.agrobot-message {
+  margin-bottom: 8px;
+  display: flex;
+}
+
+.agrobot-message-user {
+  justify-content: flex-end;
+}
+
+.agrobot-message-assistant {
+  justify-content: flex-start;
+}
+
+.agrobot-message-bubble {
+  max-width: 80%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.agrobot-message-user .agrobot-message-bubble {
+  background: var(--green-gradient);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+.agrobot-message-assistant .agrobot-message-bubble {
+  background: #ffffff;
+  color: #111827;
+  border-bottom-left-radius: 4px;
+  border: 1px solid #e5e7eb;
+}
+
+.agrobot-typing {
+  font-style: italic;
+  color: #6b7280;
+}
+
+.agrobot-chat-input {
+  padding: 10px 12px;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+}
+
+.agrobot-chat-input input {
+  flex: 1;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  padding: 10px 14px;
+  font-size: 14px;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.agrobot-chat-input input:focus {
+  border-color: var(--primary-green);
+  box-shadow: 0 0 0 3px var(--green-shadow-light);
+}
+
+.agrobot-chat-input button {
+  border-radius: 999px;
+  border: none;
+  background: var(--green-gradient);
+  color: #ffffff;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.agrobot-chat-input button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.agrobot-chat-input button:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.6);
 }
 
 /* Page Content Styles */

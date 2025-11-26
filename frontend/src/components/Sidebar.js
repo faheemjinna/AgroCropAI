@@ -7,7 +7,8 @@ import {
   FiTrendingUp, 
   FiActivity,
   FiLogOut,
-  FiCrop
+  FiCrop,
+  FiLayers
 } from 'react-icons/fi';
 import '../App.css';
 
@@ -18,6 +19,7 @@ const Sidebar = () => {
 
   const menuItems = [
     { path: '/dashboard', label: 'User Profile', icon: FiUser },
+    { path: '/soil-metrics', label: 'Soil Metrics', icon: FiLayers },
     { path: '/crop-recommendation', label: 'Crop Recommendation', icon: FiCrop },
     { path: '/yield-prediction', label: 'Yield Prediction', icon: FiBarChart2 },
     { path: '/yield-analytics', label: 'Yield Analytics', icon: FiTrendingUp },

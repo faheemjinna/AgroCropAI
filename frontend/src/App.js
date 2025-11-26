@@ -17,6 +17,7 @@ import CropRecommendation from "./pages/CropRecommendation";
 import YieldPrediction from "./pages/YieldPrediction";
 import PredictiveAnalytics from "./pages/PredictiveAnalytics";
 import YieldAnalytics from "./pages/YieldAnalytics";
+import SoilMetrics from "./pages/SoilMetrics";
 import "./App.css";
 
 function App() {
@@ -73,6 +74,16 @@ function App() {
                 <PrivateRoute>
                   <Layout>
                     <YieldAnalytics />
+                  </Layout>
+                </PrivateRoute>
+              }
+            />
+            <Route
+              path="/soil-metrics"
+              element={
+                <PrivateRoute>
+                  <Layout>
+                    <SoilMetrics />
                   </Layout>
                 </PrivateRoute>
               }

@@ -25,6 +25,16 @@ router.post('/signup', [
   try {
     console.log('Signup request received:', req.body);
     
+    // Check MongoDB connection first
+    const mongoose = require('mongoose');
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({ 
+        message: 'Database connection unavailable. Please try again in a moment.',
+        error: 'MongoDB not connected',
+        mongodbState: mongoose.connection.readyState
+      });
+    }
+    
     // Check for validation errors
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
@@ -78,6 +88,17 @@ router.post('/signup', [
   } catch (error) {
     console.error('Signup error:', error);
     console.error('Error stack:', error.stack);
+    
+    // Handle MongoDB connection/timeout errors
+    if (error.message.includes('buffering timed out') || 
+        error.name === 'MongoServerError' ||
+        error.message.includes('ENOTFOUND')) {
+      return res.status(503).json({ 
+        message: 'Database connection unavailable. Please try again in a moment.',
+        error: 'Database connection error'
+      });
+    }
+    
     res.status(500).json({ 
       message: 'Server error', 
       error: error.message,
@@ -87,23 +108,47 @@ router.post('/signup', [
 });
 
 // @route   POST /api/auth/login
-// @desc    Login user
+// @desc    Login user (supports both email and username)
 // @access  Public
 router.post('/login', [
-  body('email').isEmail().withMessage('Please provide a valid email'),
+  body('email').optional().isString().withMessage('Email or username must be a string'),
+  body('username').optional().isString().withMessage('Username must be a string'),
   body('password').notEmpty().withMessage('Password is required')
 ], async (req, res) => {
   try {
+    // Check MongoDB connection first
+    const mongoose = require('mongoose');
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({ 
+        message: 'Database connection unavailable. Please try again in a moment.',
+        error: 'MongoDB not connected',
+        mongodbState: mongoose.connection.readyState
+      });
+    }
+
     // Check for validation errors
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return res.status(400).json({ errors: errors.array() });
     }
 
-    const { email, password } = req.body;
+    const { email, username, password } = req.body;
 
-    // Find user and include password
-    const user = await User.findOne({ email }).select('+password');
+    // Validate that either email or username is provided
+    if (!email && !username) {
+      return res.status(400).json({ message: 'Email or username is required' });
+    }
+
+    // Find user by email or username and include password
+    const query = email ? { email } : { username };
+    
+    // Set a timeout for the database query
+    const user = await Promise.race([
+      User.findOne(query).select('+password'),
+      new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Database query timeout')), 8000)
+      )
+    ]);
 
     if (!user) {
       return res.status(401).json({ message: 'Invalid credentials' });
@@ -139,7 +184,24 @@ router.post('/login', [
     });
   } catch (error) {
     console.error('Login error:', error);
-    res.status(500).json({ message: 'Server error', error: error.message });
+    
+    // Handle MongoDB connection/timeout errors
+    if (error.message.includes('buffering timed out') || 
+        error.message.includes('Database query timeout') ||
+        error.name === 'MongoServerError' ||
+        error.message.includes('ENOTFOUND')) {
+      return res.status(503).json({ 
+        message: 'Database connection unavailable. Please try again in a moment.',
+        error: 'Database connection error'
+      });
+    }
+    
+    // Handle other errors
+    res.status(500).json({ 
+      message: 'Server error', 
+      error: error.message,
+      ...(process.env.NODE_ENV === 'development' && { stack: error.stack })
+    });
   }
 });
 

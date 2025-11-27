@@ -11,9 +11,15 @@ body {
     sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: #f8f9fa;
+  background: var(--bg-primary, #f8f9fa);
   min-height: 100vh;
-  color: #2c3e50;
+  color: var(--text-primary, #2c3e50);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.dark-mode body {
+  background: #0f172a;
+  color: #f1f5f9;
 }
 
 code {

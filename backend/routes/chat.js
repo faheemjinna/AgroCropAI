@@ -43,6 +43,8 @@ router.post('/agrobot', auth, async (req, res) => {
 
     const geminiApiKey = process.env.GEMINI_API_KEY;
     if (!geminiApiKey) {
+      console.error('Gemini API Key check failed in chat route. GEMINI_API_KEY exists:', !!process.env.GEMINI_API_KEY);
+      console.error('All env vars:', Object.keys(process.env).filter(k => k.includes('GEMINI')));
       return res.status(500).json({
         message: 'Gemini API key not configured. Please add GEMINI_API_KEY to your .env file',
       });
@@ -99,9 +101,16 @@ Respond as Agrobot in a helpful, farmer-friendly tone.`;
     });
   } catch (error) {
     console.error('Agrobot chat error:', error);
+    console.error('Error stack:', error.stack);
+    console.error('Error details:', {
+      message: error.message,
+      name: error.name,
+      code: error.code
+    });
     res.status(500).json({
       message: 'Failed to get response from Agrobot',
       error: error.message,
+      ...(process.env.NODE_ENV === 'development' && { details: error.stack })
     });
   }
 });

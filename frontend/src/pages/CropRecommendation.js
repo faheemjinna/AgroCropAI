@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
 import api from '../utils/api';
 import { toast } from 'react-toastify';
 import { 
@@ -23,21 +24,24 @@ import {
 import '../App.css';
 
 const CropRecommendation = () => {
-  const { user } = useAuth();
+  const { user, updateProfile } = useAuth();
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [recommendations, setRecommendations] = useState(null);
   const [availableStates, setAvailableStates] = useState([]);
   const [expandedCrop, setExpandedCrop] = useState(null);
+  const [curatedRankings, setCuratedRankings] = useState(null);
+  const [analyzingYields, setAnalyzingYields] = useState(false);
   const [formData, setFormData] = useState({
-    N: '',
-    P: '',
-    K: '',
-    temperature: '',
-    humidity: '',
-    ph: '',
-    updated_rainfall: '',
-    States: user?.location?.state || '',
-    season: 'Kharif',
+    N: user?.soilMetrics?.N || '',
+    P: user?.soilMetrics?.P || '',
+    K: user?.soilMetrics?.K || '',
+    temperature: user?.soilMetrics?.temperature || '',
+    humidity: user?.soilMetrics?.humidity || '',
+    ph: user?.soilMetrics?.ph || '',
+    updated_rainfall: user?.soilMetrics?.updated_rainfall || '',
+    States: user?.soilMetrics?.States || user?.location?.state || '',
+    season: user?.soilMetrics?.season || 'Kharif',
   });
 
   // Fetch available states on component mount
@@ -52,6 +56,23 @@ const CropRecommendation = () => {
     };
     fetchStates();
   }, []);
+
+  // Prefill form data from saved soil metrics when component mounts or user changes
+  useEffect(() => {
+    if (user?.soilMetrics) {
+      setFormData({
+        N: user.soilMetrics.N || '',
+        P: user.soilMetrics.P || '',
+        K: user.soilMetrics.K || '',
+        temperature: user.soilMetrics.temperature || '',
+        humidity: user.soilMetrics.humidity || '',
+        ph: user.soilMetrics.ph || '',
+        updated_rainfall: user.soilMetrics.updated_rainfall || '',
+        States: user.soilMetrics.States || user?.location?.state || '',
+        season: user.soilMetrics.season || 'Kharif',
+      });
+    }
+  }, [user?.soilMetrics]);
 
   const handleChange = (e) => {
     setFormData({
@@ -113,6 +134,143 @@ const CropRecommendation = () => {
 
   const toggleExpand = (index) => {
     setExpandedCrop(expandedCrop === index ? null : index);
+  };
+
+  const handlePredictYield = async (cropName) => {
+    try {
+      // Save selected crop to user profile
+      await updateProfile({
+        farmDetails: {
+          ...user?.farmDetails,
+          selectedCrop: cropName
+        }
+      });
+      // Navigate to Yield Prediction with auto-submit
+      navigate('/yield-prediction', { 
+        state: { 
+          cropName,
+          state: formData.States || user?.location?.state || '',
+          season: formData.season,
+          autoSubmit: true
+        } 
+      });
+    } catch (error) {
+      console.error('Error saving crop:', error);
+      // Still navigate even if save fails
+      navigate('/yield-prediction', { 
+        state: { 
+          cropName,
+          state: formData.States || user?.location?.state || '',
+          season: formData.season,
+          autoSubmit: true
+        } 
+      });
+    }
+  };
+
+  const handleBulkYieldAnalysis = async () => {
+    if (!recommendations || !recommendations.recommendations || recommendations.recommendations.length === 0) {
+      toast.error('No recommendations available. Please generate recommendations first.');
+      return;
+    }
+
+    setAnalyzingYields(true);
+    setCuratedRankings(null);
+
+    try {
+      const state = formData.States || user?.location?.state || '';
+      const season = formData.season || '';
+
+      if (!state) {
+        toast.error('State is required for yield analysis');
+        setAnalyzingYields(false);
+        return;
+      }
+
+      // Get top 10 crops
+      const topCrops = recommendations.recommendations.slice(0, 10);
+      const yieldResults = [];
+
+      // Predict yield for each crop
+      for (const crop of topCrops) {
+        try {
+          const params = new URLSearchParams({
+            crop: crop.crop_name,
+            state: state,
+            predictYears: '5',
+          });
+          
+          if (season) {
+            params.append('season', season);
+          }
+
+          const response = await api.get(`/crops/yield-data?${params.toString()}`);
+          const yieldData = response.data;
+          
+          yieldResults.push({
+            ...crop,
+            yieldData: yieldData,
+            averageYield: yieldData.statistics?.averageYield || 0,
+            predictedYield: yieldData.predictions?.[0]?.predictedYield || yieldData.statistics?.averageYield || 0,
+          });
+        } catch (error) {
+          // If yield data not found, use confidence score as fallback
+          console.warn(`Yield data not found for ${crop.crop_name}:`, error);
+          yieldResults.push({
+            ...crop,
+            yieldData: null,
+            averageYield: 0,
+            predictedYield: 0,
+          });
+        }
+      }
+
+      // Create curated ranking
+      // Keep rank 1 unchanged, but adjust others based on yield
+      const curated = yieldResults.map((item, index) => {
+        const originalRank = index + 1;
+        let newRank = originalRank;
+
+        // Don't change rank 1
+        if (originalRank === 1) {
+          newRank = 1;
+        } else {
+          // Calculate yield-based score (weighted: 60% yield, 40% confidence)
+          const yieldScore = item.averageYield > 0 ? (item.averageYield / 10000) : 0; // Normalize yield
+          const confidenceScore = item.confidence_score || 0;
+          const combinedScore = (yieldScore * 0.6) + (confidenceScore * 0.4);
+
+          // Find position based on combined score
+          const scores = yieldResults.map((r, i) => {
+            if (i === 0) return { index: 0, score: 999 }; // Keep rank 1 at top
+            const yScore = r.averageYield > 0 ? (r.averageYield / 10000) : 0;
+            const cScore = r.confidence_score || 0;
+            return { index: i, score: (yScore * 0.6) + (cScore * 0.4) };
+          });
+
+          scores.sort((a, b) => b.score - a.score);
+          newRank = scores.findIndex(s => s.index === index) + 1;
+        }
+
+        return {
+          ...item,
+          originalRank,
+          newRank,
+          positionChange: originalRank - newRank, // Positive = moved up, negative = moved down
+        };
+      });
+
+      // Sort by new rank
+      curated.sort((a, b) => a.newRank - b.newRank);
+
+      setCuratedRankings(curated);
+      toast.success('Yield analysis completed! New curated rankings generated.');
+    } catch (error) {
+      console.error('Error in bulk yield analysis:', error);
+      toast.error('Failed to analyze yields. Please try again.');
+    } finally {
+      setAnalyzingYields(false);
+    }
   };
 
   return (
@@ -230,8 +388,8 @@ const CropRecommendation = () => {
                 name="ph"
                 value={formData.ph}
                 onChange={handleChange}
-                placeholder="e.g., 6.5"
-                step="0.1"
+                placeholder="e.g., 6.50"
+                step="0.01"
                 min="0"
                 max="14"
                 required
@@ -359,6 +517,132 @@ const CropRecommendation = () => {
                     {recommendations.data_statistics.crops_found_in_data?.length || 0}
                   </div>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* Bulk Yield Analysis Button */}
+          {recommendations && recommendations.recommendations && recommendations.recommendations.length > 0 && (
+            <div className="card" style={{ marginBottom: '30px' }}>
+              <div className="card-header">
+                <div className="card-header-icon">
+                  <FiBarChart2 size={24} />
+                </div>
+                <h3 className="card-title">Bulk Yield Analysis</h3>
+              </div>
+              <div style={{ padding: '20px' }}>
+                <p style={{ marginBottom: '16px', color: '#6b7280' }}>
+                  Analyze yield predictions for all top 10 recommended crops and get a curated ranking based on actual yield potential.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={handleBulkYieldAnalysis}
+                  disabled={analyzingYields || !formData.States}
+                >
+                  <FiBarChart2 size={18} style={{ marginRight: '8px', verticalAlign: 'middle' }} />
+                  {analyzingYields ? 'Analyzing Yields...' : 'Analyze All Top 10 Crops'}
+                </button>
+                {!formData.States && (
+                  <p style={{ marginTop: '12px', color: '#dc2626', fontSize: '14px' }}>
+                    Please select a state to enable yield analysis.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Curated Rankings */}
+          {curatedRankings && curatedRankings.length > 0 && (
+            <div className="card" style={{ marginBottom: '30px' }}>
+              <div className="card-header">
+                <div className="card-header-icon">
+                  <FiTrendingUp size={24} />
+                </div>
+                <h3 className="card-title">Curated Rankings (Based on Yield Analysis)</h3>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '20px' }}>
+                {curatedRankings.map((crop, index) => (
+                  <div
+                    key={index}
+                    className="recommendation-card-detailed"
+                    style={{
+                      border: `2px solid ${getConfidenceColor(crop.confidence_score)}`,
+                      borderRadius: '12px',
+                      padding: '20px',
+                      background: crop.newRank <= 3 ? `linear-gradient(135deg, ${getConfidenceColor(crop.confidence_score)}15 0%, ${getConfidenceColor(crop.confidence_score)}05 100%)` : 'white',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                          <div 
+                            style={{
+                              width: '50px',
+                              height: '50px',
+                              borderRadius: '12px',
+                              background: `linear-gradient(135deg, ${getConfidenceColor(crop.confidence_score)} 0%, ${getConfidenceColor(crop.confidence_score)}dd 100%)`,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: 'white',
+                              fontSize: '20px',
+                              fontWeight: '700',
+                            }}
+                          >
+                            {crop.newRank}
+                          </div>
+                          <div>
+                            <h4 style={{ margin: 0, fontSize: '20px', fontWeight: '700', color: 'var(--gray-800)' }}>
+                              {crop.crop_name}
+                            </h4>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '4px', flexWrap: 'wrap' }}>
+                              <span style={{ fontSize: '12px', color: '#6b7280' }}>
+                                Original Rank: {crop.originalRank}
+                              </span>
+                              {crop.positionChange !== 0 && (
+                                <span style={{
+                                  fontSize: '12px',
+                                  fontWeight: '600',
+                                  color: crop.positionChange > 0 ? '#16a34a' : '#dc2626',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '4px'
+                                }}>
+                                  {crop.positionChange > 0 ? '↑' : '↓'} {Math.abs(crop.positionChange)} position{crop.positionChange !== 1 && crop.positionChange !== -1 ? 's' : ''}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    {crop.yieldData && (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px', marginTop: '12px' }}>
+                        <div>
+                          <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Avg Yield</div>
+                          <div style={{ fontSize: '16px', fontWeight: '600', color: 'var(--primary-green-dark)' }}>
+                            {crop.averageYield.toFixed(2)} kg/ha
+                          </div>
+                        </div>
+                        {crop.yieldData.predictions && crop.yieldData.predictions.length > 0 && (
+                          <div>
+                            <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Predicted (Next Year)</div>
+                            <div style={{ fontSize: '16px', fontWeight: '600', color: 'var(--primary-green-dark)' }}>
+                              {crop.predictedYield.toFixed(2)} kg/ha
+                            </div>
+                          </div>
+                        )}
+                        <div>
+                          <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '4px' }}>Confidence</div>
+                          <div style={{ fontSize: '16px', fontWeight: '600', color: 'var(--primary-green-dark)' }}>
+                            {(crop.confidence_score * 100).toFixed(1)}%
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -583,6 +867,40 @@ const CropRecommendation = () => {
                           </div>
                         </div>
                       )}
+
+                      {/* Predict Yield Button */}
+                      <div style={{ marginTop: '20px', paddingTop: '20px', borderTop: '2px solid var(--gray-200)' }}>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handlePredictYield(crop.crop_name);
+                          }}
+                          style={{ width: '100%' }}
+                        >
+                          <FiBarChart2 size={18} style={{ marginRight: '8px', verticalAlign: 'middle' }} />
+                          Predict Yield for {crop.crop_name}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Quick Predict Yield Button (when collapsed) */}
+                  {expandedCrop !== index && (
+                    <div style={{ marginTop: '12px' }}>
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handlePredictYield(crop.crop_name);
+                        }}
+                        style={{ width: '100%', fontSize: '14px', padding: '10px 16px' }}
+                      >
+                        <FiBarChart2 size={16} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
+                        Predict Yield
+                      </button>
                     </div>
                   )}
                 </div>

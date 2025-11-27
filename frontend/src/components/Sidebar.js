@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { 
   FiUser, 
   FiBarChart2, 
@@ -8,13 +9,16 @@ import {
   FiActivity,
   FiLogOut,
   FiCrop,
-  FiLayers
+  FiLayers,
+  FiSun,
+  FiMoon
 } from 'react-icons/fi';
 import '../App.css';
 
-const Sidebar = () => {
+const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
   const location = useLocation();
   const { user, logout } = useAuth();
+  const { isDarkMode, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const menuItems = [
@@ -31,8 +35,15 @@ const Sidebar = () => {
     navigate('/login');
   };
 
+  const handleLinkClick = () => {
+    // Close sidebar on mobile when a link is clicked
+    if (window.innerWidth <= 768 && onClose) {
+      onClose();
+    }
+  };
+
   return (
-    <div className="sidebar">
+    <div className={`sidebar ${isOpen ? 'sidebar-open' : ''}`}>
       <div className="sidebar-header">
         <div className="sidebar-logo">
           <div className="logo-icon">
@@ -51,6 +62,7 @@ const Sidebar = () => {
               key={item.path}
               to={item.path}
               className={`sidebar-nav-item ${isActive ? 'active' : ''}`}
+              onClick={handleLinkClick}
             >
               <span className="nav-icon">
                 <IconComponent size={20} />
@@ -71,6 +83,14 @@ const Sidebar = () => {
             <div className="user-role">{user?.role || 'Farmer'}</div>
           </div>
         </div>
+        <button 
+          onClick={toggleTheme} 
+          className="theme-toggle-button"
+          aria-label="Toggle dark mode"
+        >
+          {isDarkMode ? <FiSun size={18} /> : <FiMoon size={18} />}
+          <span>{isDarkMode ? 'Light Mode' : 'Dark Mode'}</span>
+        </button>
         <button 
           onClick={handleLogout} 
           className="sidebar-logout"

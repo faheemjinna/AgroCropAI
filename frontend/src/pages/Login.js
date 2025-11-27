@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { FiMail, FiLock } from 'react-icons/fi';
+import { FiMail, FiLock, FiUser } from 'react-icons/fi';
 import '../App.css';
 
 const Login = () => {
   const [formData, setFormData] = useState({
-    email: '',
+    emailOrUsername: '',
     password: ''
   });
   const [errors, setErrors] = useState({});
@@ -30,10 +30,8 @@ const Login = () => {
   const validate = () => {
     const newErrors = {};
     
-    if (!formData.email) {
-      newErrors.email = 'Email is required';
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
-      newErrors.email = 'Email is invalid';
+    if (!formData.emailOrUsername) {
+      newErrors.emailOrUsername = 'Email or username is required';
     }
     
     if (!formData.password) {
@@ -51,7 +49,7 @@ const Login = () => {
       return;
     }
 
-    const result = await login(formData.email, formData.password);
+    const result = await login(formData.emailOrUsername, formData.password);
     if (result.success) {
       navigate('/dashboard');
     }
@@ -125,19 +123,20 @@ const Login = () => {
         
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label htmlFor="email">
-              <FiMail size={16} style={{ marginRight: '8px', verticalAlign: 'middle' }} />
-              Email
+            <label htmlFor="emailOrUsername">
+              <FiUser size={16} style={{ marginRight: '8px', verticalAlign: 'middle' }} />
+              Email or Username
             </label>
             <input
-              type="email"
-              id="email"
-              name="email"
-              value={formData.email}
+              type="text"
+              id="emailOrUsername"
+              name="emailOrUsername"
+              value={formData.emailOrUsername}
               onChange={handleChange}
-              placeholder="Enter your email"
+              placeholder="Enter your email or username"
+              autoComplete="username"
             />
-            {errors.email && <div className="error">{errors.email}</div>}
+            {errors.emailOrUsername && <div className="error">{errors.emailOrUsername}</div>}
           </div>
 
           <div className="form-group">

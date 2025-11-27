@@ -163,6 +163,123 @@ router.get('/sample-yield-prediction', auth, async (req, res) => {
   }
 });
 
+// Helper function to generate AI yield predictions using LLM
+async function generateAIYieldPredictions(crop, state, season, predictYears) {
+  try {
+    const geminiApiKey = process.env.GEMINI_API_KEY;
+    if (!geminiApiKey) {
+      throw new Error('Gemini API key not configured');
+    }
+
+    const genAI = new GoogleGenerativeAI(geminiApiKey);
+    const modelName = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+    const model = genAI.getGenerativeModel({ model: modelName });
+
+    // Get some sample data from database for context
+    const sampleData = await CropYield.find({ state })
+      .limit(10)
+      .select('crop year yield season')
+      .lean();
+
+    const currentYear = new Date().getFullYear();
+    const seasonInfo = season ? `Season: ${season}\n` : '';
+
+    const prompt = `You are an expert agricultural AI assistant. Generate realistic yield prediction data for a crop that doesn't have historical data in the database.
+
+**Request Details:**
+- Crop: ${crop}
+- State: ${state}
+${seasonInfo}- Prediction Years: ${predictYears} years (starting from ${currentYear + 1})
+
+**Context from Database:**
+Here are some sample yield records from the same state to understand typical yields:
+${JSON.stringify(sampleData, null, 2)}
+
+**Task:**
+Generate realistic yield prediction data for ${crop} in ${state}${season ? ` for ${season} season` : ''}. 
+
+Based on agricultural knowledge:
+1. Research typical yield ranges for ${crop} in ${state}
+2. Consider seasonal variations if season is specified
+3. Generate ${predictYears} years of future predictions (years ${currentYear + 1} to ${currentYear + predictYears})
+4. Provide realistic statistics based on crop type and region
+
+**Response Format:**
+Return ONLY a valid JSON object with this exact structure (no markdown, no code blocks):
+{
+  "historical": [
+    {
+      "year": 2020,
+      "season": "${season || 'Kharif'}",
+      "area": 1000,
+      "production": 2500,
+      "fertilizer": 50,
+      "pesticide": 10,
+      "yield": 2500
+    }
+    // Generate 3-5 historical years of synthetic data for context
+  ],
+  "predictions": [
+    {
+      "year": ${currentYear + 1},
+      "yield": 2500.5,
+      "confidence": 75.5
+    }
+    // Generate ${predictYears} predictions
+  ],
+  "statistics": {
+    "averageYield": 2500,
+    "maxYield": 2800,
+    "minYield": 2200
+  },
+  "reasoning": "Brief explanation of how these predictions were generated based on agricultural knowledge"
+}
+
+Important:
+- Yield values should be in kg/hectare
+- Make predictions realistic based on crop type and region
+- Confidence scores should be between 60-85% (since this is AI-generated, not historical)
+- Historical data should be 3-5 years of synthetic but realistic data
+- All values should be realistic for the crop and state combination
+
+Return ONLY the JSON object, no additional text.`;
+
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    let responseText = response.text().trim();
+
+    // Clean up the response
+    if (responseText.startsWith('```json')) {
+      responseText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '');
+    } else if (responseText.startsWith('```')) {
+      responseText = responseText.replace(/```\n?/g, '');
+    }
+
+    const aiData = JSON.parse(responseText);
+    
+    // Ensure predictions have the correct structure
+    const predictions = aiData.predictions.map((p, index) => ({
+      year: p.year || (currentYear + index + 1),
+      predictedYield: p.yield || p.predictedYield || 0,
+      confidence: p.confidence || 70
+    }));
+
+    return {
+      historical: aiData.historical || [],
+      predictions: predictions,
+      statistics: aiData.statistics || {
+        averageYield: 0,
+        maxYield: 0,
+        minYield: 0
+      },
+      reasoning: aiData.reasoning || 'AI-generated predictions based on agricultural knowledge'
+    };
+  } catch (error) {
+    console.error('AI yield prediction generation error:', error);
+    throw error;
+  }
+}
+
 // @route   GET /api/crops/yield-data
 // @desc    Get yield data with predictions for a specific crop and state
 // @access  Private
@@ -188,10 +305,29 @@ router.get('/yield-data', auth, async (req, res) => {
       .select('year season area production fertilizer pesticide yield')
       .lean();
 
+    let isAIGenerated = false;
+    let aiReasoning = null;
+    let aiPredictions = null;
+
+    // If no historical data, generate AI predictions
     if (historicalData.length === 0) {
-      return res.status(404).json({ 
-        message: 'No data found for the specified crop and state' 
-      });
+      try {
+        const aiData = await generateAIYieldPredictions(crop, state, season, parseInt(predictYears) || 5);
+        isAIGenerated = true;
+        aiReasoning = aiData.reasoning;
+        aiPredictions = aiData.predictions.map(p => ({
+          year: p.year,
+          predictedYield: p.predictedYield || p.yield,
+          confidence: p.confidence || 70
+        }));
+        historicalData.push(...aiData.historical);
+      } catch (aiError) {
+        console.error('Failed to generate AI predictions:', aiError);
+        return res.status(404).json({ 
+          message: 'No data found for the specified crop and state, and AI generation failed',
+          error: aiError.message
+        });
+      }
     }
 
     // Filter by year range if provided
@@ -203,39 +339,361 @@ router.get('/yield-data', auth, async (req, res) => {
       filteredData = filteredData.filter(d => d.year <= parseInt(toYear));
     }
 
-    // Calculate predictions using linear regression
-    const predictions = calculatePredictions(filteredData, parseInt(predictYears) || 5);
+    // Calculate predictions using linear regression (or use AI predictions if AI-generated)
+    let predictions;
+    if (isAIGenerated && aiPredictions) {
+      // Use AI-generated predictions directly
+      predictions = aiPredictions;
+    } else {
+      predictions = calculatePredictions(filteredData, parseInt(predictYears) || 5);
+    }
 
     // Prepare response
     const response = {
       crop,
       state,
       season: season || 'All Seasons',
+      isAIGenerated: isAIGenerated,
+      aiReasoning: aiReasoning,
       historical: filteredData.map(d => ({
         year: d.year,
         season: d.season,
-        area: d.area,
-        production: d.production,
-        fertilizer: d.fertilizer,
-        pesticide: d.pesticide,
+        area: d.area || 0,
+        production: d.production || 0,
+        fertilizer: d.fertilizer || 0,
+        pesticide: d.pesticide || 0,
         yield: d.yield
       })),
       predictions: predictions,
       statistics: {
         totalRecords: filteredData.length,
-        yearRange: {
+        yearRange: filteredData.length > 0 ? {
           from: Math.min(...filteredData.map(d => d.year)),
           to: Math.max(...filteredData.map(d => d.year))
-        },
-        averageYield: filteredData.reduce((sum, d) => sum + d.yield, 0) / filteredData.length,
-        maxYield: Math.max(...filteredData.map(d => d.yield)),
-        minYield: Math.min(...filteredData.map(d => d.yield))
+        } : null,
+        averageYield: filteredData.length > 0 
+          ? filteredData.reduce((sum, d) => sum + (d.yield || 0), 0) / filteredData.length 
+          : 0,
+        maxYield: filteredData.length > 0 ? Math.max(...filteredData.map(d => d.yield || 0)) : 0,
+        minYield: filteredData.length > 0 ? Math.min(...filteredData.map(d => d.yield || 0)) : 0
       }
     };
 
     res.json(response);
   } catch (error) {
     console.error('Get yield data error:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// @route   POST /api/crops/overall-analysis
+// @desc    Get comprehensive overall analysis with curated top 10 crops based on comprehensive data analysis
+// @access  Private
+router.post('/overall-analysis', auth, async (req, res) => {
+  try {
+    const { 
+      state, 
+      season, 
+      N, P, K, 
+      temperature, 
+      humidity, 
+      ph, 
+      updated_rainfall,
+      // Optional: if initial recommendations are provided, use them
+      initialRecommendations 
+    } = req.body;
+
+    // Validate required fields
+    if (!state) {
+      return res.status(400).json({ 
+        message: 'State is required' 
+      });
+    }
+
+    if (N === undefined || P === undefined || K === undefined || 
+        temperature === undefined || humidity === undefined || 
+        ph === undefined || updated_rainfall === undefined) {
+      return res.status(400).json({ 
+        message: 'All soil and climate parameters (N, P, K, temperature, humidity, ph, updated_rainfall) are required' 
+      });
+    }
+
+    const geminiApiKey = process.env.GEMINI_API_KEY;
+    if (!geminiApiKey) {
+      return res.status(500).json({ 
+        message: 'Gemini API key not configured. Please add GEMINI_API_KEY to your .env file' 
+      });
+    }
+
+    // Load CSV data for analysis
+    let csvData;
+    try {
+      csvData = getCachedData();
+      if (!csvData) {
+        csvData = await loadCSVData();
+      }
+    } catch (csvError) {
+      console.warn('CSV file not found, using LLM without CSV data:', csvError.message);
+      csvData = null;
+    }
+
+    // Get initial recommendations if not provided
+    let initialRecs = initialRecommendations;
+    if (!initialRecs) {
+      // Get initial recommendations from the recommend endpoint logic
+      try {
+        const inputParams = {
+          N: parseFloat(N),
+          P: parseFloat(P),
+          K: parseFloat(K),
+          temperature: parseFloat(temperature),
+          humidity: parseFloat(humidity),
+          ph: parseFloat(ph),
+          updated_rainfall: parseFloat(updated_rainfall),
+          States: state,
+          season: season || 'Kharif'
+        };
+
+        // Use Gemini to get initial recommendations
+        const genAI = new GoogleGenerativeAI(geminiApiKey);
+        const modelName = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+        const model = genAI.getGenerativeModel({ model: modelName });
+
+        const csvDataSection = csvData && csvData.length > 0 
+          ? `\n\n**Historical Crop Yield Data (from CSV - showing ${Math.min(300, csvData.length)} records):**\n${JSON.stringify(csvData.slice(0, 300), null, 2)}`
+          : '';
+
+        const initialPrompt = `You are an expert agricultural AI assistant. Provide EXACTLY 10 DISTINCT crop recommendations based on the given soil and climate parameters.
+
+**Input Parameters:**
+- N (Nitrogen): ${N} kg/ha
+- P (Phosphorus): ${P} kg/ha
+- K (Potassium): ${K} kg/ha
+- Temperature: ${temperature}°C
+- Humidity: ${humidity}%
+- pH: ${ph}
+- Rainfall: ${updated_rainfall}mm
+- State: ${state}
+- Season: ${season || 'Kharif'}
+${csvDataSection}
+
+Return ONLY a valid JSON object with this structure:
+{
+  "recommendations": [
+    {
+      "rank": 1,
+      "crop_name": "Crop Name",
+      "confidence_score": 0.85,
+      "confidence_source": "verified|ai_boosted",
+      "reasoning": "Brief explanation",
+      "csv_evidence": {
+        "matching_records": 5,
+        "states_found": ["State1"],
+        "avg_npk_in_data": "N=25, P=73, K=18",
+        "avg_climate_in_data": "Temp=19.46°C, Humidity=20.91%, Rainfall=114.28mm"
+      },
+      "suitability_factors": {
+        "npk_match": "excellent|good|moderate|poor",
+        "climate_match": "excellent|good|moderate|poor",
+        "rainfall_match": "excellent|good|moderate|poor",
+        "regional_success": "high|medium|low",
+        "season_match": "perfect|good|moderate|poor",
+        "ph_match": "excellent|good|moderate|poor"
+      }
+    }
+    // ... 10 total
+  ]
+}
+
+Return ONLY the JSON object, no markdown.`;
+
+        const initialResult = await model.generateContent(initialPrompt);
+        const initialResponse = await initialResult.response;
+        let initialText = initialResponse.text().trim();
+        if (initialText.startsWith('```json')) {
+          initialText = initialText.replace(/```json\n?/g, '').replace(/```\n?/g, '');
+        } else if (initialText.startsWith('```')) {
+          initialText = initialText.replace(/```\n?/g, '');
+        }
+        const initialData = JSON.parse(initialText);
+        initialRecs = initialData.recommendations || [];
+      } catch (error) {
+        console.error('Error getting initial recommendations:', error);
+        return res.status(500).json({ 
+          message: 'Failed to get initial recommendations', 
+          error: error.message 
+        });
+      }
+    }
+
+    // Now perform comprehensive analysis
+    const genAI = new GoogleGenerativeAI(geminiApiKey);
+    const modelName = process.env.GEMINI_MODEL || 'gemini-1.5-pro'; // Use pro model for comprehensive analysis
+    const model = genAI.getGenerativeModel({ model: modelName });
+
+    // Prepare CSV data section
+    let csvDataSection = '';
+    if (csvData && csvData.length > 0) {
+      // Filter relevant data for the state
+      const stateData = csvData.filter(r => 
+        r.States && r.States.toLowerCase() === state.toLowerCase()
+      );
+      const dataToUse = stateData.length > 0 ? stateData : csvData;
+      const sampleSize = Math.min(500, dataToUse.length);
+      csvDataSection = `\n\n**Complete CSV Dataset (showing ${sampleSize} of ${dataToUse.length} records for ${state}):**\n${JSON.stringify(dataToUse.slice(0, sampleSize), null, 2)}`;
+    }
+
+    const comprehensivePrompt = `You are an advanced agricultural data scientist tasked with creating a final curated top 10 crop recommendation list based on comprehensive data analysis.
+
+**Input Parameters:**
+- Location: ${state}
+- Season: ${season || 'Perennial'}
+- Soil: N=${N}, P=${P}, K=${K}, pH=${ph}
+- Climate: Temperature=${temperature}°C, Humidity=${humidity}%, Rainfall=${updated_rainfall}mm/month
+
+**Critical Context:**
+${P < 15 ? `⚠️ The Phosphorus level of ${P} is extremely low and will significantly impact yield potential for most crops.` : ''}
+${humidity > 85 ? `⚠️ The humidity of ${humidity}% is very high indicating coastal or high-rainfall zone with potential disease pressure.` : ''}
+${updated_rainfall > 200 ? `⚠️ The rainfall of ${updated_rainfall}mm suggests heavy monsoon period requiring excellent drainage.` : ''}
+
+**Initial Recommendations (to analyze):**
+${JSON.stringify(initialRecs, null, 2)}
+${csvDataSection}
+
+**Your Task:**
+Perform comprehensive analysis and generate a NEW curated top 10 ranking with detailed yield estimates, fertilizer requirements, and economic viability.
+
+**Response Format:**
+Return ONLY a valid JSON object with this exact structure:
+{
+  "curated_top10": [
+    {
+      "rank": 1,
+      "crop_name": "Crop Name",
+      "scientific_name": "Scientific name if relevant",
+      "final_confidence_score": 0.85,
+      "expected_yield_range": {
+        "low_scenario": "X tons/hectare/year (with minimal input, P=${P})",
+        "high_scenario": "Y tons/hectare/year (with optimal P amendment)"
+      },
+      "yield_limiting_factors": [
+        "Factor 1",
+        "Factor 2",
+        "Factor 3"
+      ],
+      "fertilizer_amendment_requirements": {
+        "nitrogen": "Add X kg/ha",
+        "phosphorus": "Add Y kg/ha (CRITICAL - current P=${P})",
+        "potassium": "Adequate or Add Z kg/ha",
+        "estimated_annual_cost_inr": 50000
+      },
+      "comprehensive_reasoning": "4-5 sentences explaining ranking, CSV evidence, P deficiency handling, humidity/rainfall tolerance, regional success",
+      "suitability_breakdown": {
+        "npk_match": "excellent|good|moderate|poor|critical",
+        "climate_match": "excellent|good|moderate|poor",
+        "rainfall_match": "excellent|good|moderate|poor",
+        "regional_success": "high|medium|low",
+        "season_match": "perfect|good|poor",
+        "ph_match": "excellent|good|moderate|poor",
+        "yield_potential": "high|medium|low"
+      },
+      "data_support_level": "Strong|Moderate|Limited|Speculative",
+      "csv_evidence": {
+        "matching_records": 5,
+        "states_found": ["State1"],
+        "avg_parameters_in_data": "N=X, P=Y, K=Z, Temp=T, Humidity=H, Rainfall=R"
+      },
+      "key_success_requirements": [
+        "Requirement 1",
+        "Requirement 2",
+        "Requirement 3",
+        "Requirement 4"
+      ],
+      "time_to_first_harvest": "X years for perennials or X months for annuals",
+      "market_viability": "Brief statement on market demand, price stability, marketability in ${state}",
+      "investment_level": "Low|Medium|High (flag if >100,000 INR/hectare)"
+    }
+    // ... 10 total
+  ],
+  "summary_analysis": {
+    "major_ranking_changes": "Explanation of changes from initial recommendations",
+    "overall_condition_assessment": "Assessment of input conditions (challenging/favorable)",
+    "top3_recommended_crops": [
+      {
+        "crop": "Crop Name",
+        "rationale": "Brief rationale"
+      }
+    ],
+    "demoted_crops": [
+      {
+        "crop": "Crop Name",
+        "reason": "Why demoted"
+      }
+    ],
+    "critical_warnings": [
+      "Warning about P deficiency",
+      "Other critical warnings"
+    ],
+    "recommended_soil_improvement": "Strategy before crop establishment",
+    "estimated_total_investment": {
+      "top3_crops": "X INR/hectare including land prep, fertilizer, planting, first-year maintenance"
+    }
+  },
+  "data_validation": [
+    {
+      "crop_name": "Crop Name",
+      "input_parameters": "N=${N}, P=${P}, K=${K}, T=${temperature}, H=${humidity}, R=${updated_rainfall}, pH=${ph}",
+      "csv_avg_parameters": "N=X, P=Y, K=Z, T=T, H=H, R=R, pH=p",
+      "parameter_delta": "N=±X, P=±Y, K=±Z, etc.",
+      "match_quality_score": "X%"
+    }
+    // For crops with CSV evidence
+  ]
+}
+
+**Critical Requirements:**
+1. Account for P=${P} deficiency in EVERY yield estimate
+2. Provide realistic, conservative yield estimates (not optimistic)
+3. Prioritize crops with CSV evidence when scores are close
+4. Flag high investment requirements (>100,000 INR/hectare)
+5. Be honest about poor fits and explain lower rankings
+6. Use farmer-centric, practical language
+7. All scores must be mathematically derived and explainable
+
+Return ONLY the JSON object, no markdown formatting.`;
+
+    try {
+      const result = await model.generateContent(comprehensivePrompt);
+      const response = await result.response;
+      let responseText = response.text().trim();
+
+      // Clean up the response
+      if (responseText.startsWith('```json')) {
+        responseText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '');
+      } else if (responseText.startsWith('```')) {
+        responseText = responseText.replace(/```\n?/g, '');
+      }
+
+      const comprehensiveAnalysis = JSON.parse(responseText);
+
+      res.json({
+        state,
+        season: season || 'All Seasons',
+        inputParameters: {
+          N, P, K, temperature, humidity, ph, updated_rainfall
+        },
+        analysisDate: new Date().toISOString(),
+        ...comprehensiveAnalysis
+      });
+    } catch (geminiError) {
+      console.error('Comprehensive analysis error:', geminiError);
+      return res.status(500).json({ 
+        message: 'Failed to generate comprehensive analysis', 
+        error: geminiError.message 
+      });
+    }
+  } catch (error) {
+    console.error('Overall analysis error:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
   }
 });
@@ -273,7 +731,7 @@ function calculatePredictions(historicalData, yearsToPredict) {
     
     predictions.push({
       year: futureYear,
-      yield: parseFloat(safeYield.toFixed(2)),
+      predictedYield: parseFloat(safeYield.toFixed(2)),
       confidence: calculateConfidence(historicalData, i)
     });
   }
@@ -362,6 +820,7 @@ router.post('/recommend', auth, async (req, res) => {
       // Use Gemini API for analysis
       const geminiApiKey = process.env.GEMINI_API_KEY;
       if (!geminiApiKey) {
+        console.error('Gemini API Key check failed. USE_GEMINI_API:', process.env.USE_GEMINI_API, 'GEMINI_API_KEY exists:', !!process.env.GEMINI_API_KEY);
         return res.status(500).json({ 
           message: 'Gemini API key not configured. Please add GEMINI_API_KEY to your .env file' 
         });

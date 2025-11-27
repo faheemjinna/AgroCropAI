@@ -37,9 +37,15 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const login = async (email, password) => {
+  const login = async (emailOrUsername, password) => {
     try {
-      const response = await api.post('/auth/login', { email, password });
+      // Determine if input is email or username
+      const isEmail = /\S+@\S+\.\S+/.test(emailOrUsername);
+      const loginData = isEmail 
+        ? { email: emailOrUsername, password }
+        : { username: emailOrUsername, password };
+      
+      const response = await api.post('/auth/login', loginData);
       const { token, user } = response.data;
       
       localStorage.setItem('token', token);
@@ -91,6 +97,10 @@ export const AuthProvider = ({ children }) => {
       const response = await api.put('/users/profile', profileData);
       setUser(response.data.user);
       toast.success('Profile updated successfully!');
+      // If soil metrics were updated, notify that forms will be prefilled
+      if (profileData.soilMetrics) {
+        // The user state is already updated, so other pages will automatically get the new values
+      }
       return { success: true };
     } catch (error) {
       const message = error.response?.data?.message || 'Failed to update profile';

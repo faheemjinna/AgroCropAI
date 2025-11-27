@@ -2,10 +2,17 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const path = require('path');
 const { loadCSVData } = require('./utils/csvLoader');
 
-// Load environment variables
-dotenv.config();
+// Load environment variables - use explicit path to ensure .env is loaded
+const envPath = path.join(__dirname, '.env');
+dotenv.config({ path: envPath });
+
+// Debug: Log if Gemini API key is loaded (first 10 chars only for security)
+console.log('Environment loaded from:', envPath);
+console.log('GEMINI_API_KEY loaded:', !!process.env.GEMINI_API_KEY);
+console.log('USE_GEMINI_API:', process.env.USE_GEMINI_API);
 
 const app = express();
 
@@ -117,60 +124,123 @@ app.use((req, res) => {
 
 // MongoDB Connection with retry logic and auto-reconnect
 let isMongoConnected = false;
+let isConnecting = false;
+let reconnectTimeout = null;
 
-const connectDB = async (retries = 5, delay = 5000) => {
-  const mongoURI = process.env.MONGODB_URI || 'mongodb://localhost:27017/agrocropai';
-  
-  // Set up connection event listeners
+// Set up connection event listeners ONCE (not on every connectDB call)
+if (!mongoose.connection.listeners('connected').length) {
   mongoose.connection.on('connected', () => {
     isMongoConnected = true;
-    console.log(`✓ MongoDB Connected: ${mongoose.connection.host}`);
+    isConnecting = false;
+    const host = mongoose.connection.host || mongoose.connection.name || 'MongoDB Atlas';
+    console.log(`✓ MongoDB Connected: ${host}`);
   });
 
   mongoose.connection.on('error', (err) => {
     isMongoConnected = false;
+    isConnecting = false;
     console.error('✗ MongoDB connection error:', err.message);
   });
 
   mongoose.connection.on('disconnected', () => {
     isMongoConnected = false;
-    console.warn('⚠️  MongoDB disconnected. Attempting to reconnect...');
-    // Auto-reconnect after delay
-    setTimeout(() => connectDB(3, delay), delay);
+    isConnecting = false;
+    // Only auto-reconnect if we're not already trying to connect
+    if (!isConnecting && mongoose.connection.readyState === 0) {
+      console.warn('⚠️  MongoDB disconnected. Attempting to reconnect...');
+      // Clear any existing reconnect timeout
+      if (reconnectTimeout) {
+        clearTimeout(reconnectTimeout);
+      }
+      reconnectTimeout = setTimeout(() => {
+        if (mongoose.connection.readyState === 0) {
+          connectDB(3, 5000);
+        }
+      }, 5000);
+    }
   });
+  
+  // Increase max listeners to prevent warnings
+  mongoose.connection.setMaxListeners(20);
+}
+
+const connectDB = async (retries = 5, delay = 5000) => {
+  // Prevent multiple simultaneous connection attempts
+  if (isConnecting || mongoose.connection.readyState === 1 || mongoose.connection.readyState === 2) {
+    return;
+  }
+  
+  isConnecting = true;
+  const mongoURI = process.env.MONGODB_URI || 'mongodb://localhost:27017/agrocropai';
 
   // Connection options
   const options = {
     serverSelectionTimeoutMS: 10000, // 10 seconds timeout
     socketTimeoutMS: 45000,
-    family: 4 // Use IPv4, skip IPv6
+    family: 4, // Use IPv4, skip IPv6
+    retryWrites: true,
+    w: 'majority'
   };
 
   for (let i = 0; i < retries; i++) {
     try {
+      // Check if already connected before attempting
+      if (mongoose.connection.readyState === 1) {
+        isMongoConnected = true;
+        isConnecting = false;
+        return;
+      }
+      
       const conn = await mongoose.connect(mongoURI, options);
       isMongoConnected = true;
-      console.log(`✓ MongoDB Connected: ${conn.connection.host}`);
+      isConnecting = false;
+      const host = conn.connection.host || conn.connection.name || 'MongoDB Atlas';
+      console.log(`✓ MongoDB Connected: ${host}`);
       return;
     } catch (error) {
       console.error(`✗ MongoDB connection attempt ${i + 1}/${retries} failed:`, error.message);
-      if (error.message.includes('IP') || error.message.includes('whitelist')) {
-        console.error('   → IP whitelist issue detected.');
-        console.error('   → Current IP:', await getCurrentIP());
-        console.error('   → Add this IP to MongoDB Atlas Network Access: https://cloud.mongodb.com/');
+      
+      // Get current IP for whitelist instructions
+      const currentIP = await getCurrentIP();
+      
+      if (error.message.includes('IP') || error.message.includes('whitelist') || error.message.includes('ENOTFOUND')) {
+        console.error('\n   ⚠️  IP WHITELIST ISSUE DETECTED');
+        console.error('   → Your current IP address:', currentIP);
+        console.error('   → Add this IP to MongoDB Atlas:');
+        console.error('     1. Go to https://cloud.mongodb.com/');
+        console.error('     2. Select your cluster');
+        console.error('     3. Click "Network Access" in the left sidebar');
+        console.error(`     4. Click "Add IP Address" and add: ${currentIP}`);
+        console.error('     5. OR click "Add Current IP Address" button (recommended)');
+        console.error('     6. Wait 1-2 minutes for changes to propagate\n');
+      } else if (error.message.includes('SSL') || error.message.includes('tlsv1')) {
+        console.error('\n   ⚠️  SSL/TLS CONNECTION ERROR');
+        console.error('   → This might be an IP whitelist issue or network problem');
+        console.error(`   → Your current IP: ${currentIP}`);
+        console.error('   → Try adding your IP to MongoDB Atlas Network Access\n');
       }
+      
       if (i < retries - 1) {
         console.log(`   Retrying in ${delay/1000} seconds...`);
         await new Promise(resolve => setTimeout(resolve, delay));
       } else {
-        console.error('⚠️  MongoDB connection failed after all retries.');
+        isConnecting = false;
+        console.error('\n⚠️  MongoDB connection failed after all retries.');
         console.error('⚠️  Server will continue but database features (auth, users) may not work.');
-        console.error('⚠️  The server will automatically retry connection in the background.');
-        // Continue trying in background
-        setTimeout(() => connectDB(3, delay * 2), delay * 2);
+        console.error('⚠️  The server will automatically retry connection in the background.\n');
+        // Continue trying in background (only if not already connected)
+        if (mongoose.connection.readyState === 0) {
+          reconnectTimeout = setTimeout(() => {
+            if (mongoose.connection.readyState === 0 && !isConnecting) {
+              connectDB(3, delay * 2);
+            }
+          }, delay * 2);
+        }
       }
     }
   }
+  
+  isConnecting = false;
 };
 
 // Helper to get current IP
@@ -178,16 +248,63 @@ const getCurrentIP = async () => {
   try {
     const https = require('https');
     return new Promise((resolve) => {
+      const timeout = setTimeout(() => {
+        resolve('Unable to determine (timeout)');
+      }, 5000);
+      
+      // Try api.ipify.org first (returns plain text IP)
       https.get('https://api.ipify.org', (res) => {
         let data = '';
         res.on('data', chunk => data += chunk);
-        res.on('end', () => resolve(data.trim()));
-        res.on('error', () => resolve('Unable to determine'));
-      }).on('error', () => resolve('Unable to determine'));
+        res.on('end', () => {
+          clearTimeout(timeout);
+          const ip = data.trim();
+          // Validate it looks like an IP address
+          if (/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(ip)) {
+            resolve(ip);
+          } else {
+            // Try alternative
+            tryAlternativeIP(resolve, timeout);
+          }
+        });
+        res.on('error', () => {
+          clearTimeout(timeout);
+          tryAlternativeIP(resolve, timeout);
+        });
+      }).on('error', () => {
+        clearTimeout(timeout);
+        tryAlternativeIP(resolve, timeout);
+      });
     });
   } catch (err) {
     return 'Unable to determine';
   }
+};
+
+// Alternative IP detection method
+const tryAlternativeIP = (resolve, timeout) => {
+  const https = require('https');
+  // Try ifconfig.me/ip which returns plain text
+  https.get('https://ifconfig.me/ip', (res) => {
+    let data = '';
+    res.on('data', chunk => data += chunk);
+    res.on('end', () => {
+      clearTimeout(timeout);
+      const ip = data.trim();
+      if (/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(ip)) {
+        resolve(ip);
+      } else {
+        resolve('Unable to determine');
+      }
+    });
+    res.on('error', () => {
+      clearTimeout(timeout);
+      resolve('Unable to determine');
+    });
+  }).on('error', () => {
+    clearTimeout(timeout);
+    resolve('Unable to determine');
+  });
 };
 
 // Connect to database

@@ -38,10 +38,24 @@ const AgrobotChat = () => {
 
     try {
       const response = await api.post('/chat/agrobot', { message: trimmed });
-      const reply = response.data.reply || 'Sorry, I could not understand that.';
+      let reply = response.data.reply || 'Sorry, I could not understand that.';
+      let imageUrl = null;
+
+      // Try to parse JSON response for image support
+      try {
+        const parsed = JSON.parse(reply);
+        if (parsed.text && parsed.imageUrl) {
+          reply = parsed.text;
+          imageUrl = parsed.imageUrl;
+        }
+      } catch (e) {
+        // Not JSON, use as-is
+      }
+
       const botMessage = {
         role: 'assistant',
         text: reply,
+        imageUrl: imageUrl,
         time: new Date().toISOString(),
       };
       setMessages((prev) => [...prev, botMessage]);
@@ -105,6 +119,23 @@ const AgrobotChat = () => {
               >
                 <div className="agrobot-message-bubble">
                   {msg.text}
+                  {msg.imageUrl && (
+                    <div style={{ marginTop: '12px', borderRadius: '8px', overflow: 'hidden' }}>
+                      <img 
+                        src={msg.imageUrl} 
+                        alt="Crop illustration" 
+                        style={{ 
+                          width: '100%', 
+                          maxHeight: '200px', 
+                          objectFit: 'cover',
+                          borderRadius: '8px'
+                        }}
+                        onError={(e) => {
+                          e.target.style.display = 'none';
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             ))}

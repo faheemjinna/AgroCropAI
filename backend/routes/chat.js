@@ -68,7 +68,17 @@ router.post('/agrobot', auth, async (req, res) => {
 - When relevant, you can suggest using those features, but you do NOT output URLs.
 - Keep answers concise, practical, and easy to understand.
 - You remember the last few messages in this conversation and can refer back to them.
-- The user may have soil metrics and farm details stored in their profile; you may reference them conceptually but you do NOT see raw database values.`;
+- The user may have soil metrics and farm details stored in their profile; you may reference them conceptually but you do NOT see raw database values.
+- When users ask about specific crops (e.g., "what is apple", "tell me about rice"), provide comprehensive information including:
+  * What the crop is
+  * Growing conditions (soil, climate, water requirements)
+  * Common varieties
+  * Planting and harvesting seasons
+  * Yield expectations
+  * Common pests and diseases
+  * Market value and uses
+- If the user asks about a crop, try to provide an image URL if possible (use Unsplash or similar free image services with format: https://images.unsplash.com/photo-... or suggest they search for images).
+- Format your response as JSON when including images: {"text": "your response text", "imageUrl": "https://..."} or just plain text if no image.`;
 
     const fullPrompt = `${systemPrompt}
 
@@ -92,11 +102,42 @@ Respond as Agrobot in a helpful, farmer-friendly tone.`;
       responseText = responseText.replace(/^```[a-zA-Z]*\n?/, '').replace(/```$/, '').trim();
     }
 
-    // Add assistant message to history
+    // Check if response is about a crop and try to add image
+    let finalReply = responseText;
+    const cropKeywords = ['apple', 'rice', 'wheat', 'corn', 'maize', 'potato', 'tomato', 'onion', 'banana', 'mango', 'cotton', 'sugarcane', 'coffee', 'tea', 'pepper', 'chilli', 'brinjal', 'cucumber', 'watermelon', 'coconut', 'arecanut', 'cashew', 'rubber', 'cardamom', 'pomegranate'];
+    const lowerMessage = message.toLowerCase();
+    const isCropQuestion = cropKeywords.some(keyword => lowerMessage.includes(keyword)) || 
+                          lowerMessage.includes('what is') || 
+                          lowerMessage.includes('tell me about') ||
+                          lowerMessage.includes('information about');
+
+    if (isCropQuestion) {
+      // Try to extract crop name
+      let cropName = '';
+      for (const keyword of cropKeywords) {
+        if (lowerMessage.includes(keyword)) {
+          cropName = keyword;
+          break;
+        }
+      }
+      
+      if (cropName) {
+        // Generate image URL using Unsplash API (free, no key needed for basic usage)
+        const imageUrl = `https://source.unsplash.com/400x300/?${cropName},agriculture,crop`;
+        
+        // Return JSON with text and image
+        finalReply = JSON.stringify({
+          text: responseText,
+          imageUrl: imageUrl
+        });
+      }
+    }
+
+    // Add assistant message to history (store text only)
     addMessageToHistory(userId, 'assistant', responseText);
 
     return res.json({
-      reply: responseText,
+      reply: finalReply,
       history: getUserHistory(userId),
     });
   } catch (error) {

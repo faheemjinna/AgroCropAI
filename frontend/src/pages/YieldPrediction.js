@@ -290,20 +290,16 @@ const YieldPrediction = () => {
           </button>
         </form>
 
-        <div style={{ marginTop: '20px', paddingTop: '20px', borderTop: '1px solid #e0e0e0' }}>
+        <div style={{ marginTop: '20px', paddingTop: '20px', borderTop: '1px solid var(--border-color)' }}>
           <button 
             type="button"
             onClick={handleOverallAnalysis}
-            className="btn btn-secondary btn-block" 
+            className="btn btn-primary btn-block" 
             disabled={analyzing || !formData.state}
-            style={{ 
-              background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-              border: 'none'
-            }}
           >
             {analyzing ? 'Performing Comprehensive Analysis...' : 'Get Comprehensive Overall Analysis'}
           </button>
-          <p style={{ marginTop: '10px', fontSize: '12px', color: '#666', textAlign: 'center' }}>
+          <p style={{ marginTop: '10px', fontSize: '12px', color: 'var(--text-secondary)', textAlign: 'center' }}>
             Get a curated top 10 crops with detailed yield estimates, fertilizer requirements, economic viability, and risk assessment based on your soil and climate conditions
           </p>
         </div>
@@ -322,18 +318,18 @@ const YieldPrediction = () => {
               </div>
               <div style={{ padding: '20px' }}>
                 {overallAnalysis.summary_analysis.overall_condition_assessment && (
-                  <div style={{ marginBottom: '20px', padding: '15px', background: 'rgba(102, 126, 234, 0.05)', borderRadius: '8px' }}>
-                    <h4 style={{ marginBottom: '10px', color: '#333' }}>Overall Condition Assessment</h4>
-                    <p style={{ color: '#555', lineHeight: '1.6' }}>{overallAnalysis.summary_analysis.overall_condition_assessment}</p>
+                  <div style={{ marginBottom: '20px', padding: '15px', background: 'var(--green-gradient-light)', borderRadius: '8px' }}>
+                    <h4 style={{ marginBottom: '10px', color: 'var(--text-primary)' }}>Overall Condition Assessment</h4>
+                    <p style={{ color: 'var(--text-secondary)', lineHeight: '1.6' }}>{overallAnalysis.summary_analysis.overall_condition_assessment}</p>
                   </div>
                 )}
                 
                 {overallAnalysis.summary_analysis.top3_recommended_crops && (
                   <div style={{ marginBottom: '20px' }}>
-                    <h4 style={{ marginBottom: '10px', color: '#333' }}>Top 3 Recommended Crops</h4>
+                    <h4 style={{ marginBottom: '10px', color: 'var(--text-primary)' }}>Top 3 Recommended Crops</h4>
                     {overallAnalysis.summary_analysis.top3_recommended_crops.map((crop, idx) => (
-                      <div key={idx} style={{ padding: '10px', marginBottom: '8px', background: '#f9f9f9', borderRadius: '6px' }}>
-                        <strong style={{ color: '#667eea' }}>{crop.crop}:</strong> {crop.rationale}
+                      <div key={idx} style={{ padding: '10px', marginBottom: '8px', background: 'var(--bg-tertiary)', borderRadius: '6px' }}>
+                        <strong style={{ color: 'var(--primary-green)' }}>{crop.crop}:</strong> {crop.rationale}
                       </div>
                     ))}
                   </div>
@@ -351,16 +347,16 @@ const YieldPrediction = () => {
                 )}
 
                 {overallAnalysis.summary_analysis.recommended_soil_improvement && (
-                  <div style={{ marginBottom: '20px', padding: '15px', background: 'rgba(34, 197, 94, 0.1)', borderRadius: '8px' }}>
-                    <h4 style={{ marginBottom: '10px', color: '#22c55e' }}>Recommended Soil Improvement Strategy</h4>
-                    <p style={{ color: '#555', lineHeight: '1.6' }}>{overallAnalysis.summary_analysis.recommended_soil_improvement}</p>
+                  <div style={{ marginBottom: '20px', padding: '15px', background: 'var(--green-gradient-light)', borderRadius: '8px' }}>
+                    <h4 style={{ marginBottom: '10px', color: 'var(--primary-green)' }}>Recommended Soil Improvement Strategy</h4>
+                    <p style={{ color: 'var(--text-secondary)', lineHeight: '1.6' }}>{overallAnalysis.summary_analysis.recommended_soil_improvement}</p>
                   </div>
                 )}
 
                 {overallAnalysis.summary_analysis.estimated_total_investment && (
-                  <div style={{ padding: '15px', background: 'rgba(102, 126, 234, 0.05)', borderRadius: '8px' }}>
-                    <h4 style={{ marginBottom: '10px', color: '#333' }}>Estimated Total Investment (Top 3 Crops)</h4>
-                    <p style={{ color: '#555', fontSize: '18px', fontWeight: '600' }}>
+                  <div style={{ padding: '15px', background: 'var(--green-gradient-light)', borderRadius: '8px' }}>
+                    <h4 style={{ marginBottom: '10px', color: 'var(--text-primary)' }}>Estimated Total Investment (Top 3 Crops)</h4>
+                    <p style={{ color: 'var(--text-primary)', fontSize: '18px', fontWeight: '600' }}>
                       {overallAnalysis.summary_analysis.estimated_total_investment.top3_crops}
                     </p>
                   </div>
@@ -384,16 +380,16 @@ const YieldPrediction = () => {
                   style={{
                     marginBottom: '30px',
                     padding: '20px',
-                    border: '1px solid #e0e0e0',
+                    border: '1px solid var(--border-color)',
                     borderRadius: '12px',
-                    background: index < 3 ? 'rgba(102, 126, 234, 0.03)' : 'white'
+                    background: index < 3 ? 'var(--green-gradient-light)' : 'var(--bg-secondary)'
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
                     <div>
-                      <h3 style={{ margin: 0, color: '#333', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <h3 style={{ margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '10px' }}>
                         <span style={{ 
-                          background: index < 3 ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : '#667eea',
+                          background: 'var(--green-gradient)',
                           color: 'white',
                           padding: '6px 12px',
                           borderRadius: '20px',
@@ -404,7 +400,7 @@ const YieldPrediction = () => {
                         </span>
                         {crop.crop_name}
                         {crop.scientific_name && (
-                          <span style={{ fontSize: '14px', color: '#666', fontWeight: 'normal', fontStyle: 'italic' }}>
+                          <span style={{ fontSize: '14px', color: 'var(--text-secondary)', fontWeight: 'normal', fontStyle: 'italic' }}>
                             ({crop.scientific_name})
                           </span>
                         )}
@@ -412,7 +408,7 @@ const YieldPrediction = () => {
                       <div style={{ marginTop: '5px', display: 'flex', gap: '10px', alignItems: 'center' }}>
                         <span style={{ 
                           padding: '4px 10px',
-                          background: crop.final_confidence_score > 0.7 ? '#22c55e' : crop.final_confidence_score > 0.5 ? '#f59e0b' : '#ef4444',
+                          background: crop.final_confidence_score > 0.7 ? 'var(--primary-green)' : crop.final_confidence_score > 0.5 ? '#f59e0b' : '#ef4444',
                           color: 'white',
                           borderRadius: '12px',
                           fontSize: '12px',
@@ -422,7 +418,7 @@ const YieldPrediction = () => {
                         </span>
                         <span style={{
                           padding: '4px 10px',
-                          background: crop.data_support_level === 'Strong' ? '#22c55e' : 
+                          background: crop.data_support_level === 'Strong' ? 'var(--primary-green)' : 
                                      crop.data_support_level === 'Moderate' ? '#f59e0b' : '#ef4444',
                           color: 'white',
                           borderRadius: '12px',
@@ -449,9 +445,9 @@ const YieldPrediction = () => {
 
                   {/* Yield Range */}
                   {crop.expected_yield_range && (
-                    <div style={{ marginBottom: '15px', padding: '12px', background: '#f9f9f9', borderRadius: '8px' }}>
-                      <strong style={{ color: '#333' }}>Expected Yield Range:</strong>
-                      <div style={{ marginTop: '5px', color: '#555' }}>
+                    <div style={{ marginBottom: '15px', padding: '12px', background: 'var(--bg-tertiary)', borderRadius: '8px' }}>
+                      <strong style={{ color: 'var(--text-primary)' }}>Expected Yield Range:</strong>
+                      <div style={{ marginTop: '5px', color: 'var(--text-secondary)' }}>
                         <div>📉 Low: {crop.expected_yield_range.low_scenario}</div>
                         <div>📈 High: {crop.expected_yield_range.high_scenario}</div>
                       </div>
@@ -462,7 +458,7 @@ const YieldPrediction = () => {
                   {crop.fertilizer_amendment_requirements && (
                     <div style={{ marginBottom: '15px', padding: '12px', background: 'rgba(239, 68, 68, 0.05)', borderRadius: '8px', borderLeft: '3px solid #ef4444' }}>
                       <strong style={{ color: '#333' }}>Fertilizer Amendment Requirements:</strong>
-                      <div style={{ marginTop: '5px', color: '#555' }}>
+                      <div style={{ marginTop: '5px', color: 'var(--text-secondary)' }}>
                         <div>N: {crop.fertilizer_amendment_requirements.nitrogen}</div>
                         <div style={{ fontWeight: '600', color: '#dc2626' }}>P: {crop.fertilizer_amendment_requirements.phosphorus}</div>
                         <div>K: {crop.fertilizer_amendment_requirements.potassium}</div>
@@ -559,7 +555,7 @@ const YieldPrediction = () => {
       )}
 
       {prediction && (
-        <div className="card">
+        <div className="card" style={{ marginBottom: '30px' }}>
           <div className="card-header">
             <div className="card-header-icon">
               <FiTrendingUp size={24} />
@@ -580,77 +576,226 @@ const YieldPrediction = () => {
                     boxShadow: '0 2px 8px rgba(102, 126, 234, 0.3)'
                   }}
                 >
-                  🤖 AI Generated
+                  🤖 AI GENERATED
                 </span>
               )}
             </div>
           </div>
+
+          {/* AI Analysis Section */}
           {prediction.isAIGenerated && prediction.aiReasoning && (
             <div style={{
-              padding: '12px',
-              margin: '12px 0',
-              background: 'rgba(102, 126, 234, 0.1)',
-              borderRadius: '8px',
-              borderLeft: '3px solid #667eea',
+              padding: '20px',
+              margin: '20px',
+              background: 'linear-gradient(135deg, rgba(102, 126, 234, 0.08) 0%, rgba(118, 75, 162, 0.08) 100%)',
+              borderRadius: '12px',
+              borderLeft: '4px solid #667eea',
               fontSize: '14px',
-              color: '#555'
+              color: 'var(--text-primary)',
+              lineHeight: '1.7'
             }}>
-              <strong>AI Analysis:</strong> {prediction.aiReasoning}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+                <FiBarChart2 size={18} style={{ color: '#667eea' }} />
+                <strong style={{ color: 'var(--text-primary)', fontSize: '16px' }}>AI Analysis</strong>
+              </div>
+              <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{prediction.aiReasoning}</p>
             </div>
           )}
-          <div className="prediction-results">
-            <div className="prediction-card">
-              <div className="prediction-label">Crop</div>
-              <div className="prediction-value" style={{ fontSize: '20px' }}>
+
+          {/* Key Statistics Grid */}
+          <div style={{ 
+            display: 'grid', 
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', 
+            gap: '20px',
+            padding: '20px',
+            background: 'var(--bg-tertiary)',
+            margin: '20px',
+            borderRadius: '12px'
+          }}>
+            <div style={{
+              padding: '20px',
+              background: 'var(--bg-secondary)',
+              borderRadius: '12px',
+              border: '2px solid var(--primary-green)',
+              textAlign: 'center'
+            }}>
+              <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: '600' }}>
+                <FiCrop size={16} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
+                Crop
+              </div>
+              <div style={{ fontSize: '22px', fontWeight: '700', color: 'var(--primary-green-dark)' }}>
                 {prediction.crop}
               </div>
             </div>
-            <div className="prediction-card">
-              <div className="prediction-label">State</div>
-              <div className="prediction-value" style={{ fontSize: '20px' }}>
+
+            <div style={{
+              padding: '20px',
+              background: 'var(--bg-secondary)',
+              borderRadius: '12px',
+              border: '2px solid var(--primary-green)',
+              textAlign: 'center'
+            }}>
+              <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: '600' }}>
+                <FiMapPin size={16} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
+                State
+              </div>
+              <div style={{ fontSize: '22px', fontWeight: '700', color: 'var(--primary-green-dark)' }}>
                 {prediction.state}
               </div>
             </div>
+
             {prediction.statistics && (
               <>
-                <div className="prediction-card">
-                  <div className="prediction-label">Average Yield</div>
-                  <div className="prediction-value">
-                    {prediction.statistics.averageYield.toFixed(2)} kg/hectare
+                <div style={{
+                  padding: '20px',
+                  background: 'linear-gradient(135deg, var(--primary-green)15 0%, var(--primary-green)05 100%)',
+                  borderRadius: '12px',
+                  border: '2px solid var(--primary-green)',
+                  textAlign: 'center'
+                }}>
+                  <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: '600' }}>
+                    <FiTrendingUp size={16} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
+                    Average Yield
+                  </div>
+                  <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--primary-green-dark)' }}>
+                    {prediction.statistics.averageYield.toFixed(2)}
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                    kg/hectare
                   </div>
                 </div>
-                <div className="prediction-card">
-                  <div className="prediction-label">Max Yield</div>
-                  <div className="prediction-value">
-                    {prediction.statistics.maxYield.toFixed(2)} kg/hectare
+
+                <div style={{
+                  padding: '20px',
+                  background: 'linear-gradient(135deg, var(--primary-green-light)15 0%, var(--primary-green-light)05 100%)',
+                  borderRadius: '12px',
+                  border: '2px solid var(--primary-green-light)',
+                  textAlign: 'center'
+                }}>
+                  <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: '600' }}>
+                    <FiTrendingUp size={16} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
+                    Max Yield
+                  </div>
+                  <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--primary-green-dark)' }}>
+                    {prediction.statistics.maxYield.toFixed(2)}
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                    kg/hectare
                   </div>
                 </div>
-                <div className="prediction-card">
-                  <div className="prediction-label">Min Yield</div>
-                  <div className="prediction-value">
-                    {prediction.statistics.minYield.toFixed(2)} kg/hectare
+
+                <div style={{
+                  padding: '20px',
+                  background: 'var(--bg-secondary)',
+                  borderRadius: '12px',
+                  border: '2px solid var(--border-color)',
+                  textAlign: 'center'
+                }}>
+                  <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: '600' }}>
+                    <FiTrendingUp size={16} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
+                    Min Yield
+                  </div>
+                  <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>
+                    {prediction.statistics.minYield.toFixed(2)}
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                    kg/hectare
                   </div>
                 </div>
               </>
             )}
-            {prediction.predictions && prediction.predictions.length > 0 && (
-              <div className="prediction-factors" style={{ marginTop: '20px' }}>
-                <h4>Future Predictions (Next 5 Years)</h4>
-                <ul>
-                  {prediction.predictions.map((pred, index) => (
-                    <li key={index}>
-                      Year {pred.year || (new Date().getFullYear() + index + 1)}: {(pred.predictedYield || pred.yield || 0).toFixed(2)} kg/hectare
-                      {pred.confidence && (
-                        <span style={{ marginLeft: '10px', color: '#666', fontSize: '12px' }}>
-                          (Confidence: {pred.confidence.toFixed(1)}%)
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
           </div>
+
+          {/* Future Predictions Section */}
+          {prediction.predictions && prediction.predictions.length > 0 && (
+            <div style={{ padding: '20px', margin: '20px', background: 'var(--bg-secondary)', borderRadius: '12px' }}>
+              <h4 style={{ 
+                marginBottom: '20px', 
+                color: 'var(--text-primary)',
+                fontSize: '18px',
+                fontWeight: '600',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px'
+              }}>
+                <FiCalendar size={20} />
+                Future Predictions (Next 5 Years)
+              </h4>
+              <div style={{ display: 'grid', gap: '12px' }}>
+                {prediction.predictions.map((pred, index) => {
+                  const confidenceColor = pred.confidence >= 80 ? 'var(--primary-green)' :
+                                         pred.confidence >= 60 ? '#f59e0b' : '#ef4444';
+                  return (
+                    <div 
+                      key={index}
+                      style={{
+                        padding: '16px',
+                        background: 'var(--bg-tertiary)',
+                        borderRadius: '10px',
+                        border: `2px solid ${confidenceColor}40`,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        transition: 'all 0.2s ease'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = 'var(--green-gradient-light)';
+                        e.currentTarget.style.transform = 'translateX(4px)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = 'var(--bg-tertiary)';
+                        e.currentTarget.style.transform = 'translateX(0)';
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '4px' }}>
+                          Year {pred.year || (new Date().getFullYear() + index + 1)}
+                        </div>
+                        <div style={{ fontSize: '20px', fontWeight: '700', color: confidenceColor }}>
+                          {(pred.predictedYield || pred.yield || 0).toFixed(2)} kg/hectare
+                        </div>
+                      </div>
+                      {pred.confidence && (
+                        <div style={{
+                          padding: '8px 14px',
+                          background: `${confidenceColor}15`,
+                          borderRadius: '20px',
+                          border: `1px solid ${confidenceColor}40`
+                        }}>
+                          <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginBottom: '2px' }}>
+                            Confidence
+                          </div>
+                          <div style={{ fontSize: '14px', fontWeight: '700', color: confidenceColor }}>
+                            {pred.confidence.toFixed(1)}%
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Historical Data Summary */}
+          {prediction.historical && prediction.historical.length > 0 && (
+            <div style={{ padding: '20px', margin: '20px', background: 'var(--green-gradient-light)', borderRadius: '12px' }}>
+              <h4 style={{ 
+                marginBottom: '15px', 
+                color: 'var(--text-primary)',
+                fontSize: '16px',
+                fontWeight: '600'
+              }}>
+                Historical Data Summary
+              </h4>
+              <div style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: '1.6' }}>
+                <p style={{ margin: 0 }}>
+                  Based on <strong>{prediction.historical.length}</strong> historical records from {prediction.statistics?.yearRange?.from || 'N/A'} to {prediction.statistics?.yearRange?.to || 'N/A'}.
+                  {prediction.season && ` Season: ${prediction.season}`}
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

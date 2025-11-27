@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { 
   FiUser, 
   FiMail, 
@@ -9,7 +10,9 @@ import {
   FiMapPin,
   FiHome,
   FiLayers,
-  FiDroplet
+  FiDroplet,
+  FiSun,
+  FiMoon
 } from 'react-icons/fi';
 import '../App.css';
 
@@ -32,6 +35,7 @@ const Signup = () => {
   });
   const [errors, setErrors] = useState({});
   const { signup } = useAuth();
+  const { isDarkMode, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -128,12 +132,50 @@ const Signup = () => {
         justifyContent: 'center',
         padding: '20px',
         position: 'relative',
-        zIndex: 1
+        zIndex: 1,
+        background: 'var(--earth-gradient)'
       }}
-      
-     
-     
     >
+      {/* Theme Toggle Button */}
+      <button
+        onClick={toggleTheme}
+        style={{
+          position: 'fixed',
+          top: '24px',
+          right: '24px',
+          zIndex: 1000,
+          background: 'var(--bg-secondary)',
+          border: '2px solid var(--border-color)',
+          borderRadius: '10px',
+          padding: '10px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+          cursor: 'pointer',
+          color: 'var(--text-primary)',
+          fontSize: '14px',
+          fontWeight: '600',
+          boxShadow: '0 4px 12px var(--shadow)',
+          transition: 'all 0.3s ease'
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.background = 'var(--green-gradient-light)';
+          e.currentTarget.style.borderColor = 'var(--primary-green)';
+          e.currentTarget.style.transform = 'translateY(-2px)';
+          e.currentTarget.style.boxShadow = '0 6px 20px var(--shadow-green)';
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.background = 'var(--bg-secondary)';
+          e.currentTarget.style.borderColor = 'var(--border-color)';
+          e.currentTarget.style.transform = 'translateY(0)';
+          e.currentTarget.style.boxShadow = '0 4px 12px var(--shadow)';
+        }}
+        aria-label="Toggle theme"
+      >
+        {isDarkMode ? <FiSun size={18} /> : <FiMoon size={18} />}
+        <span>{isDarkMode ? 'Light' : 'Dark'}</span>
+      </button>
+
       <div 
         className="card" 
         style={{ maxWidth: '700px', width: '100%', maxHeight: '90vh', overflowY: 'auto' }}
@@ -147,13 +189,14 @@ const Signup = () => {
               width: '80px',
               height: '80px',
               margin: '0 auto 20px',
-              background: 'white',
+              background: 'var(--bg-secondary)',
               borderRadius: '20px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 8px 20px rgba(34, 197, 94, 0.3)',
-              padding: '10px'
+              boxShadow: '0 4px 16px var(--shadow-green)',
+              padding: '10px',
+              border: '1px solid var(--border-color)'
             }}
           >
             <img src="/img_logo_min.png" alt="AgroCropAI Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
@@ -161,20 +204,19 @@ const Signup = () => {
           <h1 
             style={{ 
               marginBottom: '10px',
-              background: 'linear-gradient(135deg, #22c55e 0%, #10b981 100%)',
+              background: 'var(--green-gradient)',
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent',
+              backgroundClip: 'text',
               fontSize: '36px',
-              fontWeight: 'bold',
+              fontWeight: '700',
               letterSpacing: '-0.5px'
             }}
-            
           >
             AgroCropAI
           </h1>
           <p 
-            style={{ color: '#666', fontSize: '14px', marginTop: '5px' }}
-            
+            style={{ color: 'var(--text-secondary)', fontSize: '14px', marginTop: '5px' }}
           >
             Join the Future of Smart Farming
           </p>
@@ -183,11 +225,10 @@ const Signup = () => {
           style={{ 
             textAlign: 'center', 
             marginBottom: '35px', 
-            color: '#333',
+            color: 'var(--text-primary)',
             fontSize: '28px',
             fontWeight: '600'
           }}
-          
         >
           Create Your Account
         </h2>
@@ -319,12 +360,12 @@ const Signup = () => {
               marginTop: '30px',
               marginBottom: '20px',
               padding: '15px',
-              background: 'linear-gradient(135deg, rgba(34, 197, 94, 0.1) 0%, rgba(16, 185, 129, 0.1) 100%)',
+              background: 'var(--green-gradient-light)',
               borderRadius: '10px',
-              border: '1px solid rgba(34, 197, 94, 0.2)'
+              border: '1px solid var(--border-color)'
             }}
           >
-            <h3 style={{ marginBottom: '15px', color: '#22c55e', fontSize: '18px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h3 style={{ marginBottom: '15px', color: 'var(--primary-green)', fontSize: '18px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <FiMapPin size={18} />
               Location (Optional)
             </h3>
@@ -373,12 +414,12 @@ const Signup = () => {
               marginTop: '30px',
               marginBottom: '20px',
               padding: '15px',
-              background: 'linear-gradient(135deg, rgba(34, 197, 94, 0.1) 0%, rgba(16, 185, 129, 0.1) 100%)',
+              background: 'var(--green-gradient-light)',
               borderRadius: '10px',
-              border: '1px solid rgba(34, 197, 94, 0.2)'
+              border: '1px solid var(--border-color)'
             }}
           >
-            <h3 style={{ marginBottom: '15px', color: '#22c55e', fontSize: '18px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h3 style={{ marginBottom: '15px', color: 'var(--primary-green)', fontSize: '18px', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <FiHome size={18} />
               Farm Details (Optional)
             </h3>
@@ -458,8 +499,7 @@ const Signup = () => {
         </form>
 
         <p 
-          style={{ textAlign: 'center', marginTop: '20px', color: '#666' }}
-          
+          style={{ textAlign: 'center', marginTop: '20px', color: 'var(--text-secondary)' }}
         >
           Already have an account?{' '}
           <Link to="/login" className="link">

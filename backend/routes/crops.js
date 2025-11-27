@@ -528,7 +528,8 @@ Return ONLY the JSON object, no markdown.`;
 
     // Now perform comprehensive analysis
     const genAI = new GoogleGenerativeAI(geminiApiKey);
-    const modelName = process.env.GEMINI_MODEL || 'gemini-1.5-pro'; // Use pro model for comprehensive analysis
+    // Use same model as other endpoints for consistency
+    const modelName = process.env.GEMINI_MODEL || 'gemini-flash-latest';
     const model = genAI.getGenerativeModel({ model: modelName });
 
     // Prepare CSV data section
@@ -545,16 +546,47 @@ Return ONLY the JSON object, no markdown.`;
 
     const comprehensivePrompt = `You are an advanced agricultural data scientist tasked with creating a final curated top 10 crop recommendation list based on comprehensive data analysis.
 
-**Input Parameters:**
-- Location: ${state}
-- Season: ${season || 'Perennial'}
-- Soil: N=${N}, P=${P}, K=${K}, pH=${ph}
-- Climate: Temperature=${temperature}°C, Humidity=${humidity}%, Rainfall=${updated_rainfall}mm/month
+You have been provided with two key inputs: First, the raw agricultural database CSV file (Agrocrop_DB_2.csv) containing historical crop performance data for ${state}. Second, an initial recommendation analysis with 10 ranked crops including confidence scores, reasoning, CSV evidence, and suitability factors.
+
+Your mission is to perform deep statistical analysis on both inputs and generate a final curated top 10 ranking that is data-driven, farmer-friendly, and includes realistic yield expectations.
+
+**Input Parameters Being Analyzed:**
+Location is ${state}, Season is ${season || 'Perennial'} crops, Soil composition is Nitrogen=${N}, Phosphorus=${P}, Potassium=${K}, pH=${ph}, Climate conditions are Temperature=${temperature}°C, Humidity=${humidity}%, Rainfall=${updated_rainfall}mm per month.
 
 **Critical Context:**
-${P < 15 ? `⚠️ The Phosphorus level of ${P} is extremely low and will significantly impact yield potential for most crops.` : ''}
-${humidity > 85 ? `⚠️ The humidity of ${humidity}% is very high indicating coastal or high-rainfall zone with potential disease pressure.` : ''}
-${updated_rainfall > 200 ? `⚠️ The rainfall of ${updated_rainfall}mm suggests heavy monsoon period requiring excellent drainage.` : ''}
+${P < 15 ? `The Phosphorus level of ${P} is extremely low and will significantly impact yield potential for most crops.` : ''}
+${humidity > 85 ? `The humidity of ${humidity}% is very high indicating coastal or high-rainfall zone with potential disease pressure.` : ''}
+${updated_rainfall > 200 ? `The rainfall of ${updated_rainfall}mm suggests heavy monsoon period requiring excellent drainage.` : ''}
+These factors must be central to your analysis.
+
+**Phase 1 - Comprehensive Data Analysis:**
+Load and analyze the complete CSV dataset. For each crop in the initial recommendations, extract all matching records from the CSV. Calculate statistical metrics including mean, median, standard deviation, minimum and maximum values for NPK, temperature, humidity, rainfall, and pH. Identify the typical growing conditions for each crop based on CSV patterns. Compute distance metrics (Euclidean distance) between input parameters and the average conditions for each crop in the database. Determine which crops have the closest parameter match.
+
+**Phase 2 - Yield Potential Assessment:**
+For each of the 10 crops, estimate realistic yield potential under the given input conditions. Consider yield reduction factors including ${P < 15 ? `severe Phosphorus deficiency (P=${P} when most crops need 20-80)` : ''}, ${N < 40 ? `Nitrogen limitation (N=${N} when many crops need 60-120)` : ''}, ${K < 30 ? `Potassium adequacy (K=${K} which is moderate)` : ''}, ${humidity > 85 ? `high disease pressure risk from ${humidity}% humidity` : ''}, ${updated_rainfall > 200 ? `waterlogging risk from ${updated_rainfall}mm rainfall` : ''}. Provide yield estimates in standard units such as tons per hectare per year for tree crops, tons per hectare per harvest for annual crops, or kilograms per tree per year for plantation crops.
+
+**Phase 3 - Economic Viability Analysis:**
+Estimate fertilizer amendment costs required to achieve optimal yields, focusing heavily on ${P < 15 ? `Phosphorus supplementation needs` : 'nutrient optimization'}. Assess market value and demand for each crop in ${state}. Calculate estimated revenue potential based on current market prices. Determine break-even scenarios and profit margins. Consider labor requirements and mechanization potential.
+
+**Phase 4 - Risk Assessment:**
+Evaluate disease and pest vulnerability under ${humidity > 85 ? 'high humidity' : 'current'} conditions. Assess climate change resilience and water stress tolerance. Analyze market price volatility and demand stability. Consider crop establishment time and initial investment requirements. Flag any crops that are high-risk for the given conditions.
+
+**Phase 5 - Scoring Methodology Development:**
+Create a comprehensive weighted scoring formula that includes:
+- Data Evidence Weight (30%): Higher weight for crops with CSV records, bonus for multiple matching records, penalty for zero data crops
+- NPK Match Weight (25%): Critical assessment of ${P < 15 ? `Phosphorus gap (P=${P})` : 'nutrient gaps'}, evaluation of Nitrogen and Potassium adequacy, fertilizer amendment feasibility
+- Climate Match Weight (20%): Temperature, humidity, and rainfall alignment, disease pressure consideration ${humidity > 85 ? 'under high humidity' : ''}
+- Yield Potential Weight (15%): Realistic yield under given conditions, economic return per hectare, time to first harvest for perennials
+- Regional Success Weight (10%): Proven track record in ${state}, farmer adoption rates, availability of local expertise and supply chains
+
+Calculate final scores for all 10 crops using this methodology. Show the calculation breakdown for transparency.
+
+**CRITICAL RANKING RULE:**
+- Crops with CSV evidence (verified/confidence_source="verified" OR matching_records > 0) MUST ALWAYS rank higher than AI-boosted crops
+- NEVER rank an AI-boosted crop #1 if ANY verified crop exists in the top 10
+- Within verified crops, sort by confidence score
+- Within AI-boosted crops, sort by confidence score
+- A verified crop with 0.7 confidence MUST rank above an AI-boosted crop with 0.95 confidence
 
 **Initial Recommendations (to analyze):**
 ${JSON.stringify(initialRecs, null, 2)}
@@ -654,11 +686,12 @@ Return ONLY a valid JSON object with this exact structure:
 **Critical Requirements:**
 1. Account for P=${P} deficiency in EVERY yield estimate
 2. Provide realistic, conservative yield estimates (not optimistic)
-3. Prioritize crops with CSV evidence when scores are close
+3. **MANDATORY: Prioritize crops with CSV evidence (verified) - they MUST rank higher than AI-boosted crops, even if AI-boosted has higher confidence**
 4. Flag high investment requirements (>100,000 INR/hectare)
 5. Be honest about poor fits and explain lower rankings
 6. Use farmer-centric, practical language
 7. All scores must be mathematically derived and explainable
+8. **NEVER rank an AI-boosted crop #1 if any verified crop exists in the top 10**
 
 Return ONLY the JSON object, no markdown formatting.`;
 
@@ -790,7 +823,7 @@ router.post('/recommend', auth, async (req, res) => {
       }
     } else {
       // Standard JSON format
-      const { N, P, K, temperature, humidity, ph, updated_rainfall, States, season } = req.body;
+      const { N, P, K, temperature, humidity, ph, updated_rainfall, States, season, includeIntercropping, multiCropMode } = req.body;
       inputParams = {
         N: parseFloat(N),
         P: parseFloat(P),
@@ -800,7 +833,9 @@ router.post('/recommend', auth, async (req, res) => {
         ph: parseFloat(ph),
         updated_rainfall: parseFloat(updated_rainfall),
         States: States || '',
-        season: season || 'Kharif'
+        season: season || 'Kharif',
+        includeIntercropping: includeIntercropping || false,
+        multiCropMode: multiCropMode || false
       };
     }
 
@@ -1059,6 +1094,48 @@ Return ONLY the JSON object, no additional text or markdown formatting.`;
             ` Only ${uniqueRecommendations.length} distinct crops found in the data matching your criteria.`;
         }
         
+        // Add intercropping suggestions if requested
+        const { findCompatibleCrops } = require('../utils/intercroppingLoader');
+        const includeIntercropping = inputParams.includeIntercropping || false;
+        const multiCropMode = inputParams.multiCropMode || false;
+        
+        if (includeIntercropping || multiCropMode) {
+          for (const rec of uniqueRecommendations.slice(0, 10)) {
+            try {
+              // Use enhanced findCompatibleCrops which combines Excel data + AI suggestions
+              const compatibleCrops = await findCompatibleCrops(
+                rec.crop_name,
+                inputParams.States || null,
+                inputParams.season || null,
+                {
+                  N: inputParams.N,
+                  P: inputParams.P,
+                  K: inputParams.K,
+                  ph: inputParams.ph,
+                  temperature: inputParams.temperature,
+                  humidity: inputParams.humidity,
+                  updated_rainfall: inputParams.updated_rainfall
+                },
+                true // Use AI enhancement
+              );
+              
+              if (compatibleCrops.length > 0) {
+                // Prioritize Excel data, then add AI suggestions
+                const excelCrops = compatibleCrops.filter(c => c.source === 'excel_data');
+                const aiCrops = compatibleCrops.filter(c => c.source === 'ai_enhanced');
+                
+                // Combine: Excel crops first (up to 2), then AI crops (up to 3), total max 5
+                rec.intercropping_options = [
+                  ...excelCrops.slice(0, 2),
+                  ...aiCrops.slice(0, 3)
+                ].slice(0, 5);
+              }
+            } catch (err) {
+              console.error(`Error finding intercropping for ${rec.crop_name}:`, err);
+            }
+          }
+        }
+        
         return res.json(recommendations);
       } catch (geminiError) {
         console.error('Gemini API error:', geminiError);
@@ -1091,6 +1168,49 @@ Return ONLY the JSON object, no additional text or markdown formatting.`;
 
       // Generate recommendations using similarity matching
       const recommendations = generateRecommendations(inputParams, csvData);
+      
+      // Add intercropping suggestions if requested
+      const { findCompatibleCrops } = require('../utils/intercroppingLoader');
+      const includeIntercropping = inputParams.includeIntercropping || false;
+      const multiCropMode = inputParams.multiCropMode || false;
+      
+      if (includeIntercropping || multiCropMode) {
+        for (const rec of recommendations.recommendations.slice(0, 10)) {
+          try {
+            // Use enhanced findCompatibleCrops which combines Excel data + AI suggestions
+            const compatibleCrops = await findCompatibleCrops(
+              rec.crop_name,
+              inputParams.States || null,
+              inputParams.season || null,
+              {
+                N: inputParams.N,
+                P: inputParams.P,
+                K: inputParams.K,
+                ph: inputParams.ph,
+                temperature: inputParams.temperature,
+                humidity: inputParams.humidity,
+                updated_rainfall: inputParams.updated_rainfall
+              },
+              true // Use AI enhancement
+            );
+            
+            if (compatibleCrops.length > 0) {
+              // Prioritize Excel data, then add AI suggestions
+              const excelCrops = compatibleCrops.filter(c => c.source === 'excel_data');
+              const aiCrops = compatibleCrops.filter(c => c.source === 'ai_enhanced');
+              
+              // Combine: Excel crops first (up to 2), then AI crops (up to 3), total max 5
+              rec.intercropping_options = [
+                ...excelCrops.slice(0, 2),
+                ...aiCrops.slice(0, 3)
+              ].slice(0, 5);
+            }
+          } catch (err) {
+            console.error(`Error finding intercropping for ${rec.crop_name}:`, err);
+          }
+        }
+      }
+      
       return res.json(recommendations);
     }
   } catch (error) {
@@ -1119,6 +1239,553 @@ router.post('/predict-yield', auth, async (req, res) => {
   } catch (error) {
     console.error('Yield prediction error:', error);
     res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// @route   POST /api/crops/bulk-yield-prediction
+// @desc    Get yield predictions for multiple crops in a single request
+// @access  Private
+router.post('/bulk-yield-prediction', auth, async (req, res) => {
+  try {
+    const { crops, state, season, predictYears = 5 } = req.body;
+
+    if (!crops || !Array.isArray(crops) || crops.length === 0) {
+      return res.status(400).json({ 
+        message: 'Crops array is required and must contain at least one crop' 
+      });
+    }
+
+    if (!state) {
+      return res.status(400).json({ 
+        message: 'State is required' 
+      });
+    }
+
+    const geminiApiKey = process.env.GEMINI_API_KEY;
+    if (!geminiApiKey) {
+      return res.status(500).json({ 
+        message: 'Gemini API key not configured' 
+      });
+    }
+
+    // Get historical data for all crops
+    const allHistoricalData = {};
+
+    for (const cropName of crops) {
+      const query = { crop: cropName, state };
+      if (season) {
+        query.season = season.trim();
+      }
+
+      const historicalData = await CropYield.find(query)
+        .sort({ year: 1 })
+        .select('year season area production fertilizer pesticide yield')
+        .lean();
+
+      allHistoricalData[cropName] = historicalData;
+    }
+
+    // Use AI to generate predictions for all crops in one call
+    const genAI = new GoogleGenerativeAI(geminiApiKey);
+    // Use same model as other endpoints for consistency
+    const modelName = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+    const model = genAI.getGenerativeModel({ model: modelName });
+
+    const currentYear = new Date().getFullYear();
+    const seasonInfo = season ? `Season: ${season}\n` : '';
+
+    // Prepare historical data summary for prompt
+    const historicalSummary = crops.map(crop => {
+      const data = allHistoricalData[crop] || [];
+      return {
+        crop,
+        recordCount: data.length,
+        averageYield: data.length > 0 
+          ? data.reduce((sum, d) => sum + (d.yield || 0), 0) / data.length 
+          : null,
+        yearRange: data.length > 0 
+          ? { from: Math.min(...data.map(d => d.year)), to: Math.max(...data.map(d => d.year)) }
+          : null
+      };
+    });
+
+    const prompt = `You are an expert agricultural AI assistant. Generate yield predictions for multiple crops in a single analysis.
+
+**Request Details:**
+- Crops: ${crops.join(', ')}
+- State: ${state}
+${seasonInfo}- Prediction Years: ${predictYears} years (starting from ${currentYear + 1})
+
+**Historical Data Summary:**
+${JSON.stringify(historicalSummary, null, 2)}
+
+**Task:**
+Generate realistic yield predictions for all ${crops.length} crops. For each crop:
+1. If historical data exists, use it to inform predictions
+2. If no historical data, use agricultural knowledge for the crop and region
+3. Provide ${predictYears} years of future predictions
+4. Include confidence scores based on data availability
+
+**Response Format:**
+Return ONLY a valid JSON object with this exact structure:
+{
+  "predictions": {
+    "Crop Name 1": {
+      "historical": [
+        {
+          "year": 2020,
+          "season": "${season || 'Kharif'}",
+          "area": 1000,
+          "production": 2500,
+          "fertilizer": 50,
+          "pesticide": 10,
+          "yield": 2500
+        }
+      ],
+      "predictions": [
+        {
+          "year": ${currentYear + 1},
+          "predictedYield": 2500.5,
+          "confidence": 75.5
+        }
+      ],
+      "statistics": {
+        "averageYield": 2500,
+        "maxYield": 2800,
+        "minYield": 2200
+      }
+    }
+  }
+}
+
+Important:
+- Yield values should be in kg/hectare
+- Confidence scores: 80-95% for crops with historical data, 60-80% for AI-generated
+- Generate predictions for ALL ${crops.length} crops listed
+- Return ONLY the JSON object, no markdown formatting`;
+
+    try {
+      const result = await model.generateContent(prompt);
+      const response = await result.response;
+      let responseText = response.text().trim();
+
+      // Clean up the response
+      if (responseText.startsWith('```json')) {
+        responseText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '');
+      } else if (responseText.startsWith('```')) {
+        responseText = responseText.replace(/```\n?/g, '');
+      }
+
+      const aiData = JSON.parse(responseText);
+      
+      // Format the response
+      const formattedPredictions = {};
+      for (const cropName of crops) {
+        const cropData = aiData.predictions?.[cropName] || {};
+        const historical = allHistoricalData[cropName] || cropData.historical || [];
+        
+        formattedPredictions[cropName] = {
+          historical: historical.map(d => ({
+            year: d.year,
+            season: d.season,
+            area: d.area || 0,
+            production: d.production || 0,
+            fertilizer: d.fertilizer || 0,
+            pesticide: d.pesticide || 0,
+            yield: d.yield
+          })),
+          predictions: (cropData.predictions || []).map(p => ({
+            year: p.year || (currentYear + 1),
+            predictedYield: p.predictedYield || p.yield || 0,
+            confidence: p.confidence || 70
+          })),
+          statistics: cropData.statistics || {
+            averageYield: historical.length > 0 
+              ? historical.reduce((sum, d) => sum + (d.yield || 0), 0) / historical.length 
+              : 0,
+            maxYield: historical.length > 0 ? Math.max(...historical.map(d => d.yield || 0)) : 0,
+            minYield: historical.length > 0 ? Math.min(...historical.map(d => d.yield || 0)) : 0
+          }
+        };
+      }
+
+      res.json({
+        state,
+        season: season || 'All Seasons',
+        crops: crops,
+        predictions: formattedPredictions,
+        generatedAt: new Date().toISOString()
+      });
+    } catch (geminiError) {
+      console.error('Bulk yield prediction error:', geminiError);
+      return res.status(500).json({ 
+        message: 'Failed to generate bulk yield predictions', 
+        error: geminiError.message 
+      });
+    }
+  } catch (error) {
+    console.error('Bulk yield prediction error:', error);
+    res.status(500).json({ message: 'Server error', error: error.message });
+  }
+});
+
+// @route   GET /api/crops/analytics
+// @desc    Get predictive analytics based on user's location and season
+// @access  Private
+router.get('/analytics', auth, async (req, res) => {
+  try {
+    // Get user profile to extract state and season
+    const User = require('../models/User');
+    const user = await User.findById(req.user.id);
+    
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const state = user?.location?.state || user?.soilMetrics?.States || null;
+    const season = user?.soilMetrics?.season || null;
+
+    // If no state/season, return basic analytics
+    if (!state) {
+      return res.json({
+        state: 'Not specified',
+        season: season || 'Not specified',
+        totalCrops: 0,
+        averageYield: 0,
+        bestPerformingCrop: 'N/A',
+        bestCropAverageYield: 0,
+        growthRate: 0,
+        seasonalTrends: [],
+        insights: [
+          {
+            type: 'info',
+            title: 'Location Required',
+            message: 'Please update your profile with your state/location to see personalized analytics.'
+          }
+        ],
+        dataQuality: 'Low'
+      });
+    }
+
+    // Build query
+    const query = { state: state };
+    if (season) {
+      query.season = season;
+    }
+
+    // Get all yield data for the state/season
+    const yieldData = await CropYield.find(query)
+      .select('crop year season yield area production')
+      .sort({ year: -1, crop: 1 })
+      .lean();
+
+    // If no database records, use AI to generate analytics
+    if (!yieldData || yieldData.length === 0) {
+      // Get user's soil metrics for AI analysis
+      const soilMetrics = user?.soilMetrics || {};
+      const N = soilMetrics.N || 50;
+      const P = soilMetrics.P || 20;
+      const K = soilMetrics.K || 30;
+      const temperature = soilMetrics.temperature || 25;
+      const humidity = soilMetrics.humidity || 70;
+      const ph = soilMetrics.ph || 6.5;
+      const rainfall = soilMetrics.updated_rainfall || soilMetrics.rainfall || 100;
+
+      // Use AI to generate analytics
+      try {
+        const geminiApiKey = process.env.GEMINI_API_KEY;
+        if (geminiApiKey) {
+          const genAI = new GoogleGenerativeAI(geminiApiKey);
+          const modelName = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+          const model = genAI.getGenerativeModel({ model: modelName });
+
+          const aiPrompt = `You are an expert agricultural data scientist. Generate comprehensive predictive analytics for a farmer based on their location, soil conditions, and climate.
+
+**Location & Season:**
+- State/Region: ${state}
+- Season: ${season || 'Not specified'}
+
+**Soil Conditions:**
+- Nitrogen (N): ${N} kg/ha ${N < 30 ? '(LOW - may limit yields)' : N > 80 ? '(HIGH - may cause excessive growth)' : '(Adequate)'}
+- Phosphorus (P): ${P} kg/ha ${P < 15 ? '(CRITICALLY LOW - will significantly impact yields, requires supplementation)' : P < 25 ? '(LOW - may limit yields)' : P > 60 ? '(HIGH)' : '(Adequate)'}
+- Potassium (K): ${K} kg/ha ${K < 20 ? '(LOW)' : K > 50 ? '(HIGH)' : '(Adequate)'}
+- pH: ${ph} ${ph < 5.5 ? '(Acidic - may need liming)' : ph > 7.5 ? '(Alkaline - may need acidification)' : '(Optimal range)'}
+
+**Climate Conditions:**
+- Temperature: ${temperature}°C ${temperature < 15 ? '(Cool - suitable for temperate crops)' : temperature > 30 ? '(Hot - suitable for tropical crops)' : '(Moderate - wide crop range)'}
+- Humidity: ${humidity}% ${humidity > 85 ? '(Very High - disease pressure risk, good for rice/tropical crops)' : humidity < 40 ? '(Low - may need irrigation)' : '(Moderate)'}
+- Rainfall: ${rainfall}mm ${rainfall > 200 ? '(Very High - excellent for rice, ensure drainage)' : rainfall < 50 ? '(Low - irrigation essential)' : '(Moderate)'}
+
+**Critical Analysis Required:**
+${P < 15 ? `⚠️ CRITICAL: Phosphorus is extremely low (${P} kg/ha). Most crops need 20-80 kg/ha. This will severely limit yields unless amended.` : ''}
+${N < 30 ? `⚠️ Nitrogen is low (${N} kg/ha). Many crops need 60-120 kg/ha for optimal yields.` : ''}
+${humidity > 85 ? `⚠️ Very high humidity (${humidity}%) increases disease risk. Recommend disease-resistant varieties and proper spacing.` : ''}
+${rainfall > 200 ? `⚠️ High rainfall (${rainfall}mm) requires excellent drainage. Waterlogging can damage crops.` : ''}
+
+**Task:**
+Generate realistic predictive analytics based on agricultural knowledge for ${state}${season ? ` during ${season} season` : ''}. Consider:
+1. Common crops grown in ${state}
+2. How soil conditions (especially P=${P}) affect yields
+3. Climate suitability for different crops
+4. Realistic yield expectations given the constraints
+5. Growth trends based on modern farming practices
+6. Seasonal variations
+
+**Response Format (JSON only, no markdown):**
+{
+  "totalCrops": 12,
+  "averageYield": 2500.5,
+  "bestPerformingCrop": "Crop Name",
+  "bestCropAverageYield": 3200.0,
+  "growthRate": 3.5,
+  "seasonalTrends": [
+    {
+      "season": "${season || 'Kharif'}",
+      "value": "2800.50 kg/ha",
+      "records": 25,
+      "averageYield": 2800.5
+    },
+    {
+      "season": "Rabi",
+      "value": "2200.00 kg/ha",
+      "records": 20,
+      "averageYield": 2200.0
+    }
+  ],
+  "insights": [
+    {
+      "type": "success|warning|info",
+      "title": "Insight Title",
+      "message": "Detailed insight message explaining the analysis",
+      "crops": [
+        {
+          "crop": "Crop Name",
+          "avgYield": 3000.0
+        }
+      ]
+    }
+  ],
+  "dataQuality": "AI Generated",
+  "aiReasoning": "Analytics generated using agricultural knowledge for ${state} considering soil conditions (N=${N}, P=${P}, K=${K}, pH=${ph}) and climate (${temperature}°C, ${humidity}% humidity, ${rainfall}mm rainfall). ${P < 15 ? 'Note: Low phosphorus will limit yields unless amended.' : ''}"
+}
+
+**Critical Requirements:**
+- Account for P=${P} deficiency in ALL yield estimates (reduce by 20-40% if P < 15)
+- Use realistic yields based on ${state} agricultural data
+- Include 3-5 seasonal trends if ${season ? 'season is specified' : 'multiple seasons are common'}
+- Provide top 5 crops with yield estimates considering soil constraints
+- Growth rate should reflect modern farming trends (typically 2-5% positive)
+- Include actionable insights about soil amendments needed
+- Return ONLY valid JSON, no markdown formatting`;
+
+          const result = await model.generateContent(aiPrompt);
+          const response = await result.response;
+          let responseText = response.text().trim();
+
+          // Clean up the response
+          if (responseText.startsWith('```json')) {
+            responseText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '');
+          } else if (responseText.startsWith('```')) {
+            responseText = responseText.replace(/```\n?/g, '');
+          }
+
+          const aiAnalytics = JSON.parse(responseText);
+
+          return res.json({
+            state: state,
+            season: season || 'All Seasons',
+            totalCrops: aiAnalytics.totalCrops || 0,
+            averageYield: aiAnalytics.averageYield || 0,
+            bestPerformingCrop: aiAnalytics.bestPerformingCrop || 'N/A',
+            bestCropAverageYield: aiAnalytics.bestCropAverageYield || 0,
+            growthRate: aiAnalytics.growthRate || 0,
+            seasonalTrends: aiAnalytics.seasonalTrends || [],
+            insights: aiAnalytics.insights || [
+              {
+                type: 'info',
+                title: 'AI-Generated Analytics',
+                message: aiAnalytics.aiReasoning || 'Analytics generated using AI based on your location and soil conditions.'
+              }
+            ],
+            dataQuality: 'AI Generated',
+            aiGenerated: true,
+            aiReasoning: aiAnalytics.aiReasoning || 'Generated using agricultural knowledge for your region and conditions.'
+          });
+        }
+      } catch (aiError) {
+        console.error('AI analytics generation error:', aiError);
+        // Fall through to return basic response
+      }
+
+      // Fallback if AI fails
+      return res.json({
+        state: state,
+        season: season || 'All Seasons',
+        totalCrops: 0,
+        averageYield: 0,
+        bestPerformingCrop: 'N/A',
+        bestCropAverageYield: 0,
+        growthRate: 0,
+        seasonalTrends: [],
+        insights: [
+          {
+            type: 'warning',
+            title: 'No Data Available',
+            message: `No yield data found for ${state}${season ? ` in ${season} season` : ''}. Please use Crop Recommendations to get AI-powered suggestions based on your soil and climate conditions.`
+          }
+        ],
+        dataQuality: 'Low'
+      });
+    }
+
+    // Calculate analytics
+    const totalCrops = new Set(yieldData.map(d => d.crop)).size;
+    const totalYield = yieldData.reduce((sum, d) => sum + (d.yield || 0), 0);
+    const averageYield = totalYield / yieldData.length;
+
+    // Find best performing crop
+    const cropStats = {};
+    yieldData.forEach(record => {
+      if (!cropStats[record.crop]) {
+        cropStats[record.crop] = {
+          totalYield: 0,
+          count: 0,
+          years: []
+        };
+      }
+      if (record.yield) {
+        cropStats[record.crop].totalYield += record.yield;
+        cropStats[record.crop].count += 1;
+        cropStats[record.crop].years.push(record.year);
+      }
+    });
+
+    let bestPerformingCrop = 'N/A';
+    let bestCropAverageYield = 0;
+    let bestCropData = null;
+
+    Object.entries(cropStats).forEach(([crop, stats]) => {
+      if (stats.count > 0) {
+        const avgYield = stats.totalYield / stats.count;
+        if (avgYield > bestCropAverageYield) {
+          bestCropAverageYield = avgYield;
+          bestPerformingCrop = crop;
+          bestCropData = stats;
+        }
+      }
+    });
+
+    // Calculate growth rate (comparing last 3 years vs previous 3 years)
+    const sortedByYear = yieldData.sort((a, b) => b.year - a.year);
+    const recentYears = sortedByYear.slice(0, Math.min(3, sortedByYear.length));
+    const olderYears = sortedByYear.slice(3, Math.min(6, sortedByYear.length));
+    
+    let growthRate = 0;
+    if (recentYears.length > 0 && olderYears.length > 0) {
+      const recentAvg = recentYears.reduce((sum, d) => sum + (d.yield || 0), 0) / recentYears.length;
+      const olderAvg = olderYears.reduce((sum, d) => sum + (d.yield || 0), 0) / olderYears.length;
+      if (olderAvg > 0) {
+        growthRate = ((recentAvg - olderAvg) / olderAvg) * 100;
+      }
+    }
+
+    // Seasonal trends
+    const seasonalData = {};
+    yieldData.forEach(record => {
+      const seasonKey = record.season || 'Unknown';
+      if (!seasonalData[seasonKey]) {
+        seasonalData[seasonKey] = {
+          totalYield: 0,
+          count: 0,
+          records: 0
+        };
+      }
+      if (record.yield) {
+        seasonalData[seasonKey].totalYield += record.yield;
+        seasonalData[seasonKey].count += 1;
+      }
+      seasonalData[seasonKey].records += 1;
+    });
+
+    const seasonalTrends = Object.entries(seasonalData)
+      .map(([season, stats]) => ({
+        season: season,
+        value: stats.count > 0 ? `${(stats.totalYield / stats.count).toFixed(2)} kg/ha` : 'N/A',
+        records: stats.records,
+        averageYield: stats.count > 0 ? stats.totalYield / stats.count : 0
+      }))
+      .sort((a, b) => b.averageYield - a.averageYield);
+
+    // Generate insights
+    const insights = [];
+
+    // Top performing crops insight
+    const topCrops = Object.entries(cropStats)
+      .map(([crop, stats]) => ({
+        crop: crop,
+        avgYield: stats.count > 0 ? stats.totalYield / stats.count : 0,
+        count: stats.count
+      }))
+      .filter(c => c.count >= 2) // At least 2 records
+      .sort((a, b) => b.avgYield - a.avgYield)
+      .slice(0, 5);
+
+    if (topCrops.length > 0) {
+      insights.push({
+        type: 'success',
+        title: 'Top Performing Crops',
+        message: `Based on historical data for ${state}${season ? ` in ${season} season` : ''}, these crops have shown the best average yields.`,
+        crops: topCrops
+      });
+    }
+
+    // Growth trend insight
+    if (Math.abs(growthRate) > 5) {
+      insights.push({
+        type: growthRate > 0 ? 'success' : 'warning',
+        title: growthRate > 0 ? 'Positive Growth Trend' : 'Declining Yield Trend',
+        message: growthRate > 0 
+          ? `Yields have increased by ${growthRate.toFixed(1)}% in recent years compared to previous periods.`
+          : `Yields have decreased by ${Math.abs(growthRate).toFixed(1)}% in recent years. Consider reviewing farming practices.`
+      });
+    }
+
+    // Data quality assessment
+    let dataQuality = 'Low';
+    if (yieldData.length >= 50) {
+      dataQuality = 'High';
+    } else if (yieldData.length >= 20) {
+      dataQuality = 'Medium';
+    }
+
+    // Data coverage insight
+    if (yieldData.length < 10) {
+      insights.push({
+        type: 'info',
+        title: 'Limited Data Available',
+        message: `Only ${yieldData.length} records found. For more accurate analytics, consider using crop recommendations which use comprehensive AI analysis.`
+      });
+    }
+
+    res.json({
+      state: state,
+      season: season || 'All Seasons',
+      totalCrops: totalCrops,
+      averageYield: averageYield,
+      bestPerformingCrop: bestPerformingCrop,
+      bestCropAverageYield: bestCropAverageYield,
+      growthRate: growthRate,
+      seasonalTrends: seasonalTrends,
+      insights: insights,
+      dataQuality: dataQuality,
+      totalRecords: yieldData.length
+    });
+  } catch (error) {
+    console.error('Analytics error:', error);
+    res.status(500).json({ 
+      message: 'Failed to load analytics', 
+      error: error.message 
+    });
   }
 });
 

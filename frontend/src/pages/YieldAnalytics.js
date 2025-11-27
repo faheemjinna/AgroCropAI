@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Plot from 'react-plotly.js';
 import api from '../utils/api';
 import { toast } from 'react-toastify';
@@ -11,16 +12,24 @@ import {
   FiTrendingDown,
   FiZap,
   FiArrowUp,
-  FiArrowDown
+  FiArrowDown,
+  FiArrowLeft,
+  FiCrop,
+  FiAward
 } from 'react-icons/fi';
 import '../App.css';
 
 const YieldAnalytics = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [states, setStates] = useState([]);
   const [crops, setCrops] = useState([]);
   const [loading, setLoading] = useState(false);
   const [dataLoading, setDataLoading] = useState(false);
   const [yieldData, setYieldData] = useState(null);
+  const [curatedRankings, setCuratedRankings] = useState(location.state?.curatedRankings || null);
+  const [recommendations, setRecommendations] = useState(location.state?.recommendations || null);
+  const [fromRecommendations, setFromRecommendations] = useState(location.state?.fromRecommendations || false);
   
   const [filters, setFilters] = useState({
     crop: '',
@@ -151,16 +160,16 @@ const YieldAnalytics = () => {
     const layout = {
       title: {
         text: `Yield Analysis: ${yieldData.crop} in ${yieldData.state}`,
-        font: { size: 20, color: '#1f2937' }
+        font: { size: 20, color: 'var(--text-primary)' }
       },
       xaxis: {
         title: 'Year',
-        gridcolor: '#e5e7eb',
+        gridcolor: 'var(--border-color)',
         showgrid: true
       },
       yaxis: {
         title: 'Yield',
-        gridcolor: '#e5e7eb',
+        gridcolor: 'var(--border-color)',
         showgrid: true
       },
       plot_bgcolor: 'white',
@@ -169,8 +178,8 @@ const YieldAnalytics = () => {
       legend: {
         x: 0,
         y: 1,
-        bgcolor: 'rgba(255, 255, 255, 0.8)',
-        bordercolor: '#e5e7eb',
+        bgcolor: 'var(--bg-secondary)',
+        bordercolor: 'var(--border-color)',
         borderwidth: 1
       },
       shapes: [
@@ -184,7 +193,7 @@ const YieldAnalytics = () => {
           y1: 1,
           yref: 'paper',
           line: {
-            color: '#6b7280',
+            color: 'var(--text-secondary)',
             width: 2,
             dash: 'dot'
           }
@@ -198,7 +207,7 @@ const YieldAnalytics = () => {
           yref: 'paper',
           text: 'Historical → Predictions',
           showarrow: false,
-          font: { color: '#6b7280', size: 12 }
+          font: { color: 'var(--text-secondary)', size: 12 }
         }
       ]
     };
@@ -213,17 +222,203 @@ const YieldAnalytics = () => {
   const plotData = preparePlotData();
 
 
+  // Get confidence color helper
+  const getConfidenceColor = (score) => {
+    if (score >= 0.8) return 'var(--primary-green-dark)';
+    if (score >= 0.6) return 'var(--primary-green)';
+    if (score >= 0.4) return 'var(--gray-600)';
+    return 'var(--gray-400)';
+  };
+
   return (
-    <div 
-      className="page-content"
-      
-     
-     
-    >
-      <div className="page-header" >
-        <h1 className="page-title">Yield Analytics & Predictions</h1>
-        <p className="page-subtitle">Analyze historical yield data and get predictions for future years</p>
+    <div className="page-content">
+      <div className="page-header">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+          <div>
+            <h1 className="page-title">Yield Analytics & Predictions</h1>
+            <p className="page-subtitle">Analyze historical yield data and get predictions for future years</p>
+          </div>
+          {fromRecommendations && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => navigate('/crop-recommendation', { 
+                state: { 
+                  recommendations: recommendations,
+                  fromYieldAnalytics: true 
+                } 
+              })}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '10px 20px'
+              }}
+            >
+              <FiArrowLeft size={18} />
+              Back to Recommendations
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Curated Rankings from Crop Recommendation */}
+      {curatedRankings && curatedRankings.length > 0 && (
+        <div className="card" style={{ marginBottom: '30px' }}>
+          <div className="card-header">
+            <div className="card-header-icon">
+              <FiTrendingUp size={24} />
+            </div>
+            <h3 className="card-title">Curated Rankings (Based on Yield Analysis)</h3>
+            {fromRecommendations && (
+              <div style={{ marginLeft: 'auto', fontSize: '13px', color: 'var(--text-secondary)' }}>
+                From Crop Recommendations
+              </div>
+            )}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '20px' }}>
+            {curatedRankings.map((crop, index) => (
+              <div
+                key={index}
+                className="recommendation-card-detailed"
+                style={{
+                  border: `2px solid ${getConfidenceColor(crop.confidence_score)}`,
+                  borderRadius: '12px',
+                  padding: '20px',
+                  background: crop.newRank <= 3 ? `linear-gradient(135deg, ${getConfidenceColor(crop.confidence_score)}15 0%, ${getConfidenceColor(crop.confidence_score)}05 100%)` : 'var(--bg-secondary)',
+                  transition: 'all 0.3s ease'
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div 
+                        style={{
+                          width: '50px',
+                          height: '50px',
+                          borderRadius: '12px',
+                          background: `linear-gradient(135deg, ${getConfidenceColor(crop.confidence_score)} 0%, ${getConfidenceColor(crop.confidence_score)}dd 100%)`,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: 'white',
+                          fontSize: '20px',
+                          fontWeight: '700',
+                        }}
+                      >
+                        {crop.newRank}
+                      </div>
+                      <div>
+                        <h4 style={{ margin: 0, fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          {crop.crop_name}
+                          {crop.newRank <= 3 && (
+                            <span style={{
+                              background: getConfidenceColor(crop.confidence_score),
+                              color: 'white',
+                              padding: '4px 10px',
+                              borderRadius: '12px',
+                              fontSize: '11px',
+                              fontWeight: '600',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '4px'
+                            }}>
+                              <FiAward size={12} /> Top {crop.newRank}
+                            </span>
+                          )}
+                        </h4>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '6px', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+                            Original Rank: {crop.rank}
+                          </span>
+                          {crop.positionChange !== 0 && (
+                            <span style={{
+                              fontSize: '13px',
+                              fontWeight: '600',
+                              color: crop.positionChange > 0 ? 'var(--primary-green-dark)' : '#dc2626',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '4px'
+                            }}>
+                              {crop.positionChange > 0 ? '↑' : '↓'} {Math.abs(crop.positionChange)} position{crop.positionChange !== 1 && crop.positionChange !== -1 ? 's' : ''}
+                            </span>
+                          )}
+                          <span style={{
+                            fontSize: '13px',
+                            padding: '4px 10px',
+                            background: 'var(--green-gradient-light)',
+                            borderRadius: '12px',
+                            color: 'var(--primary-green-dark)',
+                            fontWeight: '600'
+                          }}>
+                            Confidence: {(crop.confidence_score * 100).toFixed(1)}%
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                {crop.yieldData && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px', marginTop: '12px', padding: '12px', background: 'var(--bg-tertiary)', borderRadius: '8px' }}>
+                    <div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '4px' }}>Avg Yield</div>
+                      <div style={{ fontSize: '18px', fontWeight: '700', color: 'var(--primary-green-dark)' }}>
+                        {crop.averageYield.toFixed(2)} kg/ha
+                      </div>
+                    </div>
+                    {crop.yieldData.predictions && crop.yieldData.predictions.length > 0 && (
+                      <div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '4px' }}>Predicted (Next Year)</div>
+                        <div style={{ fontSize: '18px', fontWeight: '700', color: 'var(--primary-green-dark)' }}>
+                          {crop.predictedYield.toFixed(2)} kg/ha
+                        </div>
+                      </div>
+                    )}
+                    {crop.yieldData.statistics && (
+                      <>
+                        <div>
+                          <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '4px' }}>Max Yield</div>
+                          <div style={{ fontSize: '18px', fontWeight: '700', color: 'var(--primary-green-dark)' }}>
+                            {crop.yieldData.statistics.maxYield.toFixed(2)} kg/ha
+                          </div>
+                        </div>
+                        <div>
+                          <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '4px' }}>Min Yield</div>
+                          <div style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-primary)' }}>
+                            {crop.yieldData.statistics.minYield.toFixed(2)} kg/ha
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => {
+                    navigate('/yield-prediction', {
+                      state: {
+                        cropName: crop.crop_name,
+                        state: crop.yieldData?.state || '',
+                        season: crop.yieldData?.season || '',
+                        autoSubmit: true
+                      }
+                    });
+                  }}
+                  style={{ 
+                    width: '100%', 
+                    marginTop: '12px',
+                    fontSize: '14px'
+                  }}
+                >
+                  <FiBarChart2 size={16} style={{ marginRight: '8px', verticalAlign: 'middle' }} />
+                  View Detailed Yield Analysis
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Filters Card */}
       <div 
@@ -450,7 +645,7 @@ const YieldAnalytics = () => {
                   <div className="analytics-label">Next Year Prediction</div>
                   <div className="analytics-value">
                     {yieldData.predictions[0].yield.toFixed(2)}
-                    <span style={{ fontSize: '12px', color: '#6b7280', marginLeft: '5px' }}>
+                    <span style={{ fontSize: '12px', color: 'var(--text-secondary)', marginLeft: '5px' }}>
                       ({yieldData.predictions[0].confidence}% confidence)
                     </span>
                   </div>
@@ -463,27 +658,27 @@ const YieldAnalytics = () => {
               <div 
                 style={{ marginTop: '30px' }}
               >
-                <h4 style={{ marginBottom: '15px', color: '#1f2937' }}>Future Predictions</h4>
+                <h4 style={{ marginBottom: '15px', color: 'var(--text-primary)' }}>Future Predictions</h4>
                 <div style={{ overflowX: 'auto' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
-                      <tr style={{ background: 'var(--green-gradient-light)', borderBottom: '2px solid #22c55e' }}>
-                        <th style={{ padding: '12px', textAlign: 'left', color: '#1f2937' }}>Year</th>
-                        <th style={{ padding: '12px', textAlign: 'left', color: '#1f2937' }}>Predicted Yield</th>
-                        <th style={{ padding: '12px', textAlign: 'left', color: '#1f2937' }}>Confidence</th>
+                      <tr style={{ background: 'var(--green-gradient-light)', borderBottom: '2px solid var(--primary-green)' }}>
+                        <th style={{ padding: '12px', textAlign: 'left', color: 'var(--text-primary)' }}>Year</th>
+                        <th style={{ padding: '12px', textAlign: 'left', color: 'var(--text-primary)' }}>Predicted Yield</th>
+                        <th style={{ padding: '12px', textAlign: 'left', color: 'var(--text-primary)' }}>Confidence</th>
                       </tr>
                     </thead>
                     <tbody>
                       {yieldData.predictions.map((pred, index) => (
                         <tr 
                           key={index} 
-                          style={{ borderBottom: '1px solid #e5e7eb' }}
+                          style={{ borderBottom: '1px solid var(--border-color)' }}
                         >
-                          <td style={{ padding: '12px', color: '#1f2937' }}>{pred.year}</td>
-                          <td style={{ padding: '12px', color: '#22c55e', fontWeight: '600' }}>
+                          <td style={{ padding: '12px', color: 'var(--text-primary)' }}>{pred.year}</td>
+                          <td style={{ padding: '12px', color: 'var(--primary-green)', fontWeight: '600' }}>
                             {pred.yield.toFixed(2)}
                           </td>
-                          <td style={{ padding: '12px', color: '#6b7280' }}>
+                          <td style={{ padding: '12px', color: 'var(--text-secondary)' }}>
                             {pred.confidence}%
                           </td>
                         </tr>

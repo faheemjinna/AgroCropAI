@@ -47,10 +47,32 @@ app.use(express.urlencoded({ extended: true }));
 // Handle OPTIONS requests for CORS preflight
 app.options('*', cors(corsOptions));
 
+// Health check endpoint (before other routes)
+app.get('/api/health', (req, res) => {
+  res.json({ 
+    status: 'ok', 
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    port: PORT
+  });
+});
+
 // Request logging middleware (for debugging)
 app.use((req, res, next) => {
   console.log(`${req.method} ${req.path}`, req.body);
   next();
+});
+
+// Health check endpoint (before routes for quick access)
+app.get('/api/health', (req, res) => {
+  res.json({ 
+    status: 'ok', 
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    port: PORT,
+    mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+    mongodbState: mongoose.connection.readyState
+  });
 });
 
 // Routes
@@ -58,16 +80,6 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/crops', require('./routes/crops'));
 app.use('/api/chat', require('./routes/chat'));
-
-// Health check endpoint
-app.get('/api/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
-    message: 'AgroCropAI Backend is running',
-    mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
-    mongodbState: mongoose.connection.readyState // 0=disconnected, 1=connected, 2=connecting, 3=disconnecting
-  });
-});
 
 // Test endpoint for debugging
 app.post('/api/test', (req, res) => {
@@ -329,7 +341,18 @@ loadCSVOnStartup();
 
 const PORT = process.env.PORT || 3030;
 
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
+// Start server
+const server = app.listen(PORT, '0.0.0.0', () => {
+  console.log(`\n✅ Server is running on port ${PORT}`);
+  console.log(`📍 API available at http://localhost:${PORT}`);
+  console.log(`🌐 Frontend should connect to http://localhost:${PORT}`);
+  console.log(`💚 Health check: http://localhost:${PORT}/api/health\n`);
+  
+  // Test MongoDB connection status
+  if (mongoose.connection.readyState === 1) {
+    console.log('✅ MongoDB: Connected');
+  } else {
+    console.log('⚠️  MongoDB: Not connected (will retry automatically)');
+  }
 });
 

@@ -24,14 +24,23 @@ const SoilMetrics = () => {
   const { user, updateProfile } = useAuth();
   const [loading, setLoading] = useState(false);
   const [availableStates, setAvailableStates] = useState([]);
+
+  // Helper function to format numeric values to 2 decimal places
+  const formatNumericValue = (value) => {
+    if (value === null || value === undefined || value === '') return '';
+    const numValue = parseFloat(value);
+    if (isNaN(numValue)) return '';
+    return numValue.toFixed(2);
+  };
+
   const [formData, setFormData] = useState({
-    N: user?.soilMetrics?.N || '',
-    P: user?.soilMetrics?.P || '',
-    K: user?.soilMetrics?.K || '',
-    temperature: user?.soilMetrics?.temperature || '',
-    humidity: user?.soilMetrics?.humidity || '',
-    ph: user?.soilMetrics?.ph || '',
-    updated_rainfall: user?.soilMetrics?.updated_rainfall || '',
+    N: formatNumericValue(user?.soilMetrics?.N),
+    P: formatNumericValue(user?.soilMetrics?.P),
+    K: formatNumericValue(user?.soilMetrics?.K),
+    temperature: formatNumericValue(user?.soilMetrics?.temperature),
+    humidity: formatNumericValue(user?.soilMetrics?.humidity),
+    ph: formatNumericValue(user?.soilMetrics?.ph),
+    updated_rainfall: formatNumericValue(user?.soilMetrics?.updated_rainfall),
     States: user?.soilMetrics?.States || user?.location?.state || '',
     season: user?.soilMetrics?.season || 'Kharif',
   });
@@ -53,13 +62,13 @@ const SoilMetrics = () => {
   useEffect(() => {
     if (user?.soilMetrics) {
       setFormData({
-        N: user.soilMetrics.N || '',
-        P: user.soilMetrics.P || '',
-        K: user.soilMetrics.K || '',
-        temperature: user.soilMetrics.temperature || '',
-        humidity: user.soilMetrics.humidity || '',
-        ph: user.soilMetrics.ph || '',
-        updated_rainfall: user.soilMetrics.updated_rainfall || '',
+        N: formatNumericValue(user.soilMetrics.N),
+        P: formatNumericValue(user.soilMetrics.P),
+        K: formatNumericValue(user.soilMetrics.K),
+        temperature: formatNumericValue(user.soilMetrics.temperature),
+        humidity: formatNumericValue(user.soilMetrics.humidity),
+        ph: formatNumericValue(user.soilMetrics.ph),
+        updated_rainfall: formatNumericValue(user.soilMetrics.updated_rainfall),
         States: user.soilMetrics.States || user?.location?.state || '',
         season: user.soilMetrics.season || 'Kharif',
       });
@@ -107,13 +116,13 @@ const SoilMetrics = () => {
     try {
       const response = await api.get('/crops/sample-crop-input');
       setFormData({
-        N: response.data.N || '',
-        P: response.data.P || '',
-        K: response.data.K || '',
-        temperature: response.data.temperature || '',
-        humidity: response.data.humidity || '',
-        ph: response.data.ph || '',
-        updated_rainfall: response.data.updated_rainfall || '',
+        N: formatNumericValue(response.data.N),
+        P: formatNumericValue(response.data.P),
+        K: formatNumericValue(response.data.K),
+        temperature: formatNumericValue(response.data.temperature),
+        humidity: formatNumericValue(response.data.humidity),
+        ph: formatNumericValue(response.data.ph),
+        updated_rainfall: formatNumericValue(response.data.updated_rainfall),
         States: response.data.States || formData.States,
         season: response.data.season || formData.season,
       });
@@ -238,17 +247,18 @@ const SoilMetrics = () => {
 
   const loadTestRecord = (record) => {
     setFormData({
-      N: record.N || '',
-      P: record.P || '',
-      K: record.K || '',
-      temperature: record.temperature || '',
-      humidity: record.humidity || '',
-      ph: record.ph || '',
-      updated_rainfall: record.updated_rainfall || '',
+      N: formatNumericValue(record.N),
+      P: formatNumericValue(record.P),
+      K: formatNumericValue(record.K),
+      temperature: formatNumericValue(record.temperature),
+      humidity: formatNumericValue(record.humidity),
+      ph: formatNumericValue(record.ph),
+      updated_rainfall: formatNumericValue(record.updated_rainfall),
       States: record.States || formData.States,
       season: record.season || formData.season,
     });
-    setShowTestSelector(false);
+    // Keep CSV data table visible after loading a record
+    // setShowTestSelector(false); // Removed - table should stay visible
   };
 
   const seasons = ['Kharif', 'Rabi', 'Zaid', 'Summer', 'Winter', 'Spring', 'Autumn'];
@@ -688,7 +698,7 @@ const SoilMetrics = () => {
             <li>You can update these values anytime as your soil conditions change</li>
             <li>All fields are optional - fill in only what you know</li>
           </ul>
-          <p style={{ marginTop: '15px', lineHeight: '1.6', color: '#666' }}>
+          <p style={{ marginTop: '15px', lineHeight: '1.6', color: 'var(--text-secondary)' }}>
             <strong>Tip:</strong> Use "Load Sample Data" to see example values, then adjust them to match your actual conditions.
           </p>
         </div>

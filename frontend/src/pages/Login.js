@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { FiMail, FiLock, FiUser } from 'react-icons/fi';
+import { useTheme } from '../context/ThemeContext';
+import { FiMail, FiLock, FiUser, FiSun, FiMoon } from 'react-icons/fi';
 import '../App.css';
 
 const Login = () => {
@@ -11,6 +12,7 @@ const Login = () => {
   });
   const [errors, setErrors] = useState({});
   const { login } = useAuth();
+  const { isDarkMode, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -68,6 +70,46 @@ const Login = () => {
         background: 'var(--earth-gradient)'
       }}
     >
+      {/* Theme Toggle Button */}
+      <button
+        onClick={toggleTheme}
+        style={{
+          position: 'fixed',
+          top: '24px',
+          right: '24px',
+          zIndex: 1000,
+          background: 'var(--bg-secondary)',
+          border: '2px solid var(--border-color)',
+          borderRadius: '10px',
+          padding: '10px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+          cursor: 'pointer',
+          color: 'var(--text-primary)',
+          fontSize: '14px',
+          fontWeight: '600',
+          boxShadow: '0 4px 12px var(--shadow)',
+          transition: 'all 0.3s ease'
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.background = 'var(--green-gradient-light)';
+          e.currentTarget.style.borderColor = 'var(--primary-green)';
+          e.currentTarget.style.transform = 'translateY(-2px)';
+          e.currentTarget.style.boxShadow = '0 6px 20px var(--shadow-green)';
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.background = 'var(--bg-secondary)';
+          e.currentTarget.style.borderColor = 'var(--border-color)';
+          e.currentTarget.style.transform = 'translateY(0)';
+          e.currentTarget.style.boxShadow = '0 4px 12px var(--shadow)';
+        }}
+        aria-label="Toggle theme"
+      >
+        {isDarkMode ? <FiSun size={18} /> : <FiMoon size={18} />}
+        <span>{isDarkMode ? 'Light' : 'Dark'}</span>
+      </button>
+
       <div 
         className="card" 
         style={{ maxWidth: '450px', width: '100%' }}
@@ -78,13 +120,14 @@ const Login = () => {
               width: '72px',
               height: '72px',
               margin: '0 auto 20px',
-              background: 'white',
+              background: 'var(--bg-secondary)',
               borderRadius: '16px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: 'var(--shadow-green)',
-              padding: '8px'
+              boxShadow: '0 4px 16px var(--shadow-green)',
+              padding: '8px',
+              border: '1px solid var(--border-color)'
             }}
           >
             <img src="/img_logo_min.png" alt="AgroCropAI Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
@@ -104,7 +147,7 @@ const Login = () => {
             AgroCropAI
           </h1>
           <p 
-            style={{ color: 'var(--gray-600)', fontSize: '14px', marginTop: '5px' }}
+            style={{ color: 'var(--text-secondary)', fontSize: '14px', marginTop: '5px' }}
           >
             Smart Farming Solutions
           </p>
@@ -113,7 +156,7 @@ const Login = () => {
           style={{ 
             textAlign: 'center', 
             marginBottom: '35px', 
-            color: 'var(--gray-900)',
+            color: 'var(--text-primary)',
             fontSize: '24px',
             fontWeight: '600'
           }}
@@ -164,7 +207,7 @@ const Login = () => {
         </form>
 
         <p 
-          style={{ textAlign: 'center', marginTop: '20px', color: 'var(--gray-600)' }}
+          style={{ textAlign: 'center', marginTop: '20px', color: 'var(--text-secondary)' }}
         >
           Don't have an account?{' '}
           <Link to="/signup" className="link">
